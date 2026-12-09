@@ -54,7 +54,7 @@ type JobResponse = {
   total: number;
   processed: number;
   percentage: number;
-  stage: 'finding' | 'reading' | 'classifying' | 'preparing' | 'completed' | 'cancelled' | 'failed' | 'confirmed';
+  stage: 'finding' | 'reading' | 'classifying' | 'completed' | 'cancelled' | 'failed' | 'confirmed';
   detail: string;
   results: Subscription[];
   error?: string;
@@ -419,7 +419,6 @@ export default function DashboardClient({
         finding: 'Connecting to Gmail',
         reading: 'Extracting emails',
         classifying: 'Reviewing emails',
-        preparing: 'Preparing your review',
       };
       const scanTitle = scanTitles[job?.stage ?? 'finding'] ?? 'Finding your subscriptions';
       return (

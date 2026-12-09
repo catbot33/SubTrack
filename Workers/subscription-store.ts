@@ -4,14 +4,14 @@ import type { JWTPayload } from './Authentication-JWT.ts';
 import type { SubscriptionResult } from './extractor/types.ts';
 import { dateKeyInTimeZone, rollRenewalForward } from './reminder-utils.ts';
 
-export const frequencies = ['weekly', 'monthly', 'quarterly', 'annually'] as const;
+const frequencies = ['weekly', 'monthly', 'quarterly', 'annually'] as const;
 export type SavedSubscription = {
   id: string; serviceName: string; billingFrequency?: string; renewalOrEndDate?: string; amount?: string;
   tag: 'subscription' | 'trial'; source: 'manual' | 'gmail'; sourceId: string; reminderEnabled: boolean; createdAt: string;
 };
 export class SubscriptionValidationError extends Error {}
 
-export function validateSubscriptionDetails(input: unknown) {
+function validateSubscriptionDetails(input: unknown) {
   const value = input && typeof input === 'object' ? input as Record<string, unknown> : {};
   const serviceName = typeof value.serviceName === 'string' ? value.serviceName.trim() : '';
   if (!serviceName || serviceName.length > 160) throw new SubscriptionValidationError('Enter a merchant name (up to 160 characters).');

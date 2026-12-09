@@ -112,3 +112,13 @@ Notes from the build: Node printed `DEP0169` warnings (`url.parse()` deprecated)
 | Commit | Description |
 |---|---|
 | The commit that adds this file (find it with `git log -1 -- docs/CLEANUP_LOG.md`) | `chore: phase 1 codebase cleanup` on `Trying-structuring`, based on `b858e2f` |
+
+---
+
+# Phase 2 — Dead Code & Dependency Cleanup
+
+Started 2026-12-10 on `Trying-structuring`, from `2784ab2`. Detailed findings are in `CODEBASE_AUDIT.md`, package notes in `DEPENDENCIES.md`, deferred items in `TECHNICAL_DEBT.md`, and metrics in `PROGRESS.md`.
+
+| Batch | Findings | Status | Commit |
+|---|---|---|---|
+| 1 | P2-D1 to P2-D4 (confirmed dead code) | Done. Removed 2 unused icon imports and the never-set `'preparing'` stage with its label. Un-exported 6 names only used in their own file. Verified with typecheck, the unused-locals check, 36/36 tests, build, Knip and a page smoke test. | `chore(cleanup): phase 2 batch 1` |

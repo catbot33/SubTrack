@@ -53,7 +53,6 @@ export type ExtractionStage =
   | 'finding'
   | 'reading'
   | 'classifying'
-  | 'preparing'
   | 'completed'
   | 'cancelled'
   | 'failed'

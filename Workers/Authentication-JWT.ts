@@ -32,8 +32,8 @@ declare global {
 }
 
 // 90 Days in Seconds: 90 days * 24 hrs * 60 mins * 60 secs = 7,776,000s (3 months)
-export const SESSION_EXPIRY_STRING = '90d';
-export const SESSION_EXPIRY_SECONDS = 90 * 24 * 60 * 60; // 7,776,000 seconds
+const SESSION_EXPIRY_STRING = '90d';
+const SESSION_EXPIRY_SECONDS = 90 * 24 * 60 * 60; // 7,776,000 seconds
 export const SESSION_EXPIRY_MS = SESSION_EXPIRY_SECONDS * 1000; // 7,776,000,000 ms
 
 // extracting secret and other sensitive information from environment variables for security reasons

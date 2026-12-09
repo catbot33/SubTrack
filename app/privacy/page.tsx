@@ -4,7 +4,6 @@ import Link from 'next/link';
 import {
   AltArrowLeftIcon,
   CheckCircleIcon,
-  DocumentTextIcon,
   EyeIcon,
   LetterIcon,
   LockKeyholeMinimalisticIcon,

@@ -144,7 +144,7 @@ async function processEvent(eventId: string): Promise<void> {
 }
 
 let workerBusy = false;
-export async function runGmailWatchCycle(): Promise<void> {
+async function runGmailWatchCycle(): Promise<void> {
   if (workerBusy) return;
   workerBusy = true;
   try {
