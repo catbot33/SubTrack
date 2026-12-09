@@ -37,4 +37,4 @@ No direct dependency is deprecated (checked each with `npm view <pkg>@<version> 
 | Phase | Change | Commit |
 |---|---|---|
 | 1 | Removed `express-session`, `@types/express-session`, `ts-node`, and the duplicate `@prisma/client` dev entry | `2784ab2` |
-| 2 | Moved 5 `@types/*` packages from `dependencies` to `devDependencies`. Versions unchanged. | `chore(deps): phase 2 batch 2` |
+| 2 | Moved 5 `@types/*` packages from `dependencies` to `devDependencies`. Versions unchanged. | `817fc0d` |

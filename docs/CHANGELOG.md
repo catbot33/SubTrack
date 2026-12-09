@@ -2,12 +2,12 @@
 
 All notable changes on the `Trying-structuring` branch.
 
-## Unreleased — Phase 2 (dead code and dependencies)
+## Unreleased — Phase 2 (dead code and dependencies), complete
 
-### Batch 2 — dependency categories
+### Batch 2 — dependency categories (`817fc0d`)
 - Moved `@types/passport`, `@types/passport-google-oauth20`, `@types/pg`, `@types/react` and `@types/react-dom` to `devDependencies`. The version ranges and every resolved version are unchanged.
 
-### Batch 1 — confirmed dead code
+### Batch 1 — confirmed dead code (`4766422`)
 - Removed the unused `DocumentTextIcon` import (`app/privacy/page.tsx`) and `CheckCircleIcon` import (`app/terms/page.tsx`)
 - Removed the `'preparing'` scan stage, which the server never sets, from `ExtractionStage`, the dashboard's `JobResponse` type and its label map
 - Removed `export` from `SESSION_EXPIRY_STRING`, `SESSION_EXPIRY_SECONDS`, `frequencies`, `validateSubscriptionDetails`, `validDate` and `runGmailWatchCycle`. They're only used inside their own files.

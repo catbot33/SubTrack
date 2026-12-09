@@ -1,6 +1,6 @@
 # SubTrack Codebase Audit — Phase 2 (Dead Code & Dependencies)
 
-Branch: `Trying-structuring` · Starting commit: `2784ab2` · Started 2026-12-10
+Branch: `Trying-structuring` · Starting commit: `2784ab2` · Started 2026-12-10 · **Completed at `817fc0d`.** The completion report is in `PROGRESS.md`.
 
 Labels used:
 - **Confirmed**: proven unused by tooling *and* a manual reference check.

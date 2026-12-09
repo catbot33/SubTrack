@@ -121,5 +121,7 @@ Started 2026-12-10 on `Trying-structuring`, from `2784ab2`. Detailed findings ar
 
 | Batch | Findings | Status | Commit |
 |---|---|---|---|
-| 1 | P2-D1 to P2-D4 (confirmed dead code) | Done. Removed 2 unused icon imports and the never-set `'preparing'` stage with its label. Un-exported 6 names only used in their own file. Verified with typecheck, the unused-locals check, 36/36 tests, build, Knip and a page smoke test. | `chore(cleanup): phase 2 batch 1` |
-| 2 | P2-P1 (5 `@types/*` moved to `devDependencies`) | Done. The lockfile only changed `dev` flags, with 0 version changes. Verified with typecheck, 36/36 tests, build, `npm ls --omit=dev`, Knip and a page smoke test. | `chore(deps): phase 2 batch 2` |
+| 1 | P2-D1 to P2-D4 (confirmed dead code) | Done. Removed 2 unused icon imports and the never-set `'preparing'` stage with its label. Un-exported 6 names only used in their own file. Verified with typecheck, the unused-locals check, 36/36 tests, build, Knip and a page smoke test. | `4766422` |
+| 2 | P2-P1 (5 `@types/*` moved to `devDependencies`) | Done. The lockfile only changed `dev` flags, with 0 version changes. Verified with typecheck, 36/36 tests, build, `npm ls --omit=dev`, Knip and a page smoke test. | `817fc0d` |
+
+**Phase 2 complete.** The full completion report, with metrics, validation, outstanding findings and Phase 3 readiness, is in `PROGRESS.md`.
