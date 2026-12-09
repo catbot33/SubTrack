@@ -362,23 +362,6 @@
 @media (prefers-reduced-motion: reduce) {
   .toastNotice { animation: none; }
 }
-.savedList { display: grid; gap: 12px; }
-.savedCard {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 22px;
-  border: 1px solid var(--dash-border);
-  border-radius: 15px;
-  background: #fff;
-}
-.savedIdentity { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.savedIdentity h3 { margin: 0 0 4px; font-size: 16px; overflow-wrap: anywhere; }
-.savedIdentity small { color: var(--dash-muted); font-size: 11px; }
-.savedCard dl { display: flex; flex-wrap: wrap; gap: 28px; margin: 0; }
-.savedCard dt { color: var(--dash-muted); font-size: 11px; margin-bottom: 6px; }
-.savedCard dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 
 .library {
   width: min(100%, 1152px);
@@ -1492,7 +1475,6 @@
   .overviewMetrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .metricCard { min-height: 108px; }
   .navigation .reviewBadge { position: absolute; right: 0; top: 0; min-width: 16px; height: 16px; font-size: 9px; }
-  .savedCard { align-items: flex-start; flex-direction: column; }
   .libraryTableShell { overflow-x: auto; }
   .libraryToolbar, .libraryTable { min-width: 760px; }
   .reminderGrid { grid-template-columns: 1fr; }
@@ -1592,7 +1574,6 @@
   .manualDialog { padding: 22px; }
   .settingRow, .dangerRow { align-items: flex-start; flex-direction: column; }
   .reviewNotice { flex-wrap: wrap; }
-  .savedCard dl { gap: 16px; }
   .libraryHeading { align-items: flex-start; flex-direction: column; }
   .libraryActions { width: 100%; }
   .libraryActions button { flex: 1; }

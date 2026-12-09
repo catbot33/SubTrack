@@ -13,7 +13,6 @@ test('findings appear during processing and survive another email failing', asyn
   const originalGet = GmailService.prototype.getMessageDetails;
   const originalFetch = globalThis.fetch;
   const originalKey = process.env.GEMINI_API_KEY;
-  const originalConcurrency = process.env.SCRAPE_CONCURRENCY;
   let releaseSecond!: () => void;
   const secondEmail = new Promise<void>((resolve) => { releaseSecond = resolve; });
   const email: ScrapedEmail = {
@@ -31,7 +30,6 @@ test('findings appear during processing and survive another email failing', asyn
   };
   try {
     process.env.GEMINI_API_KEY = 'test-key';
-    process.env.SCRAPE_CONCURRENCY = '1';
     GmailService.prototype.listMessageIds = async () => ['receipt', 'unavailable'];
     GmailService.prototype.getMessageDetails = async (id) => {
       if (id === 'receipt') return email;
@@ -102,7 +100,5 @@ test('findings appear during processing and survive another email failing', asyn
     globalThis.fetch = originalFetch;
     if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = originalKey;
-    if (originalConcurrency === undefined) delete process.env.SCRAPE_CONCURRENCY;
-    else process.env.SCRAPE_CONCURRENCY = originalConcurrency;
   }
 });
