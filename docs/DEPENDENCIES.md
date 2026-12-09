@@ -3,7 +3,7 @@
 Last reviewed: 2026-12-10 (Phase 2). Installed versions are from `node_modules`. Sizes are on disk, not in the client bundle.
 No direct dependency is deprecated (checked each with `npm view <pkg>@<version> deprecated`). Knip found no unused packages.
 
-## Runtime (`dependencies`) — 23
+## Runtime (`dependencies`) — 18
 
 | Package | Version | Used by | Notes |
 |---|---|---|---|
@@ -21,9 +21,8 @@ No direct dependency is deprecated (checked each with `npm view <pkg>@<version> 
 | `pdf-parse` | 1.1.1 | PDF attachments | 34 MB, mostly sample PDFs shipped in the package. Old, last released in 2019, but not deprecated. Imported through an internal path to avoid a known bug. |
 | `@solar-icons/react` | 2.1.0 | 8 files | Main icon set. 96 MB on disk. The client build only includes the icons used. |
 | `react-icons` | 5.7.0 | `reminder-panels.tsx` (`FaWhatsapp` only) | **Overlaps** `@solar-icons/react`. Kept, because Solar has no WhatsApp brand icon and swapping it would change how the page looks. |
-| `@types/passport`, `@types/passport-google-oauth20`, `@types/pg`, `@types/react`, `@types/react-dom` | — | Type-checking only | **In the wrong section.** These are type-only packages. Proposed move to `devDependencies` (P2-P1). |
 
-## Development (`devDependencies`) — 8
+## Development (`devDependencies`) — 13
 
 | Package | Version | Notes |
 |---|---|---|
@@ -31,9 +30,11 @@ No direct dependency is deprecated (checked each with `npm view <pkg>@<version> 
 | `prisma` | 5.22.0 | `db:*` scripts and client generation |
 | `@types/node` | 20.19.43 | The runtime is Node 24. The mismatch is noted, but upgrading counts as a package upgrade and is out of scope. |
 | `@types/express`, `@types/cookie-parser`, `@types/cors`, `@types/jsonwebtoken`, `@types/pdf-parse` | — | Type-checking only |
+| `@types/passport`, `@types/passport-google-oauth20`, `@types/pg`, `@types/react`, `@types/react-dom` | — | Type-checking only. Moved from `dependencies` in Phase 2, Batch 2. |
 
 ## History
 
 | Phase | Change | Commit |
 |---|---|---|
 | 1 | Removed `express-session`, `@types/express-session`, `ts-node`, and the duplicate `@prisma/client` dev entry | `2784ab2` |
+| 2 | Moved 5 `@types/*` packages from `dependencies` to `devDependencies`. Versions unchanged. | `chore(deps): phase 2 batch 2` |
