@@ -18,7 +18,7 @@ No direct dependency is deprecated (checked each with `npm view <pkg>@<version> 
 | `@prisma/client`, `@prisma/adapter-pg`, `pg` | 5.22.0 / 5.22.0 / 8.23.0 | Database | |
 | `googleapis` | 144.0.0 | `gmail-service.ts` | **Heavy (115 MB).** Only Gmail is used, and `@googleapis/gmail` would cover it. Not replaced, because it works and it's server-only. |
 | `mammoth` | 1.12.2 | `.docx` attachments | |
-| `pdf-parse` | 1.1.1 | PDF attachments | 34 MB, mostly sample PDFs shipped in the package. Old, last released in 2019, but not deprecated. Imported through an internal path to avoid a known bug. |
+| `pdf-parse` | 1.1.1 | PDF attachments | 34 MB, of which 29 MB is library code and 5 MB is test files. Not deprecated. Imported through an internal path to avoid a known bug. |
 | `@solar-icons/react` | 2.1.0 | 8 files | Main icon set. 96 MB on disk. The client build only includes the icons used. |
 | `react-icons` | 5.7.0 | `reminder-panels.tsx` (`FaWhatsapp` only) | **Overlaps** `@solar-icons/react`. Kept, because Solar has no WhatsApp brand icon and swapping it would change how the page looks. |
 

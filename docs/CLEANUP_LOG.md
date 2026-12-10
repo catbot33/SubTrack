@@ -24,7 +24,7 @@ Status: **R1–R8 approved and applied. V1–V4 not approved, left unchanged.**
 
 ## Files investigated
 
-All 53 tracked files, plus ignored local folders (`.next/`, `.npm-cache/`, `dist/`, `node_modules/`). No backup files (`*.bak`, `*.old`, `*.orig`, `*~`), temp files, logs, mock data folders, fixtures folders, or empty directories were found.
+All 60 tracked files, plus ignored local folders (`.next/`, `.npm-cache/`, `dist/`, `node_modules/`). No backup files (`*.bak`, `*.old`, `*.orig`, `*~`), temp files, logs, mock data folders, fixtures folders, or empty directories were found.
 
 ## Remove (all approved)
 
@@ -125,3 +125,5 @@ Started 2026-12-10 on `Trying-structuring`, from `2784ab2`. Detailed findings ar
 | 2 | P2-P1 (5 `@types/*` moved to `devDependencies`) | Done. The lockfile only changed `dev` flags, with 0 version changes. Verified with typecheck, 36/36 tests, build, `npm ls --omit=dev`, Knip and a page smoke test. | `817fc0d` |
 
 **Phase 2 complete.** The full completion report, with metrics, validation, outstanding findings and Phase 3 readiness, is in `PROGRESS.md`.
+
+**Follow-up after the verification audit (2026-12-11).** Removed 5 unused CSS variables that Phase 2 missed, and corrected wrong figures in these docs. Details are in `PROGRESS.md`.

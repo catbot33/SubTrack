@@ -44,7 +44,7 @@ Labels used:
 | `WhatsAppConfigurationError`, `WhatsAppDeliveryError` | Thrown out of the module. Keeping them exported lets callers use `instanceof`. |
 | `scripts/migrate-direct.mjs` | Phase 1 review item V1. Waiting on your decision. |
 | All 4 `public/` assets | Each one is referenced by a page |
-| CSS (`globals.css`, `legal.module.css`, `dashboard.module.css`) | Every class is referenced. The last unused classes were removed in Phase 1. |
+| CSS (`globals.css`, `legal.module.css`, `dashboard.module.css`) | Every class is referenced. The last unused classes were removed in Phase 1, and 5 unused variables were removed after the verification audit. |
 | Fonts | The app uses system fonts (`app/layout.tsx` loads none) |
 | Commented-out code | None found |
 | Components and hooks | Every `.tsx` file is imported. There are no custom hooks. |
@@ -55,7 +55,7 @@ Labels used:
 | ID | Location | Duplication |
 |---|---|---|
 | P2-R1 | `server.ts` (4×), `subscription-store.ts` `userRecord`, `Authentication-JWT.ts` | The same "upsert User from the JWT" block appears 6 times |
-| P2-R2 | `server.ts:575-579` and `:660-663` | Identical confirm-payload validation (frequency list, date regex). It overlaps `validateSubscriptionDetails`. |
+| P2-R2 | `server.ts:566` and `:651` | Identical confirm-payload validation (frequency list, date regex). It overlaps `validateSubscriptionDetails`. |
 | P2-R3 | `gmail-watch.ts` `normalizeMerchant` vs `extraction-jobs.ts` `normalizeServiceName` | Two different merchant normalisers, so live monitoring and scans dedupe differently |
 | P2-R4 | `inferred-facts.ts` `validDate`, `gmail-watch.ts` `dateOrNull`, `subscription-store.ts`, `ai-service.ts:136-140` | The `YYYY-MM-DD` validation is written 4 times |
 | P2-R5 | `attachment-parser.ts:66-73`, `gmail-service.ts:187-192` | The same HTML-to-text regex chain |

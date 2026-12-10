@@ -4,6 +4,10 @@ All notable changes on the `Trying-structuring` branch.
 
 ## Unreleased — Phase 2 (dead code and dependencies), complete
 
+### Follow-up to the verification audit
+- Removed 5 unused CSS variables from `globals.css` and `legal.module.css`
+- Corrected wrong figures in the cleanup docs
+
 ### Batch 2 — dependency categories (`817fc0d`)
 - Moved `@types/passport`, `@types/passport-google-oauth20`, `@types/pg`, `@types/react` and `@types/react-dom` to `devDependencies`. The version ranges and every resolved version are unchanged.
 

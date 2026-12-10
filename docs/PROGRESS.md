@@ -5,7 +5,7 @@
 | Phase | Status | Commits |
 |---|---|---|
 | 1 — Codebase cleanup | Done, pushed | `2784ab2` |
-| 2 — Dead code and dependencies | Done (local, not pushed) | `4766422`, `817fc0d` |
+| 2 — Dead code and dependencies | Done, pushed | `4766422`, `817fc0d` |
 | 3 — Restructuring | Not started | — |
 
 ## Phase 2 batches
@@ -27,7 +27,7 @@ Baseline is commit `2784ab2`, measured 2026-12-10. "Source" means tracked `.ts`,
 | Lines of non-test TS/TSX | 5,051 | 5,047 |
 | Lines of CSS | 2,541 | 2,541 |
 | Direct dependencies | 23 runtime + 8 dev = 31 | 18 runtime + 13 dev = 31 |
-| Unused exports (Knip, tests counted) | 10 exports + 3 types | 2 exports + 3 types (all intentionally kept) |
+| Unused exports (Knip, tests counted) | 8 exports + 3 types | 2 exports + 3 types (all intentionally kept) |
 | Public assets | 4 (1.3 MB) | 4 |
 | Client JS (`.next/static/**/*.js`) | 700,175 B | 700,141 B |
 | Client CSS (`.next/static/**/*.css`) | 63,190 B | 63,190 B |
@@ -67,18 +67,18 @@ Baseline is commit `2784ab2`, measured 2026-12-10. "Source" means tracked `.ts`,
 
 ## Phase 2 completion report
 
-Phase 2 ran from `2784ab2` to `817fc0d` on `Trying-structuring` (2026-12-10). The commits are local and not pushed yet.
+Phase 2 ran from `2784ab2` to `817fc0d` on `Trying-structuring` (2026-12-10). The commits are pushed to `origin`.
 
 ### Totals
 
 | Item | Result |
 |---|---|
 | Files removed | 0. Phase 1 had already removed every unused file. Knip found no unused app files. |
-| Lines of code removed | Net 4 lines of source (8,210 → 8,206). 16 lines deleted and 12 changed across 8 code files. |
+| Lines of code removed | Net 4 lines of source (8,210 → 8,206). 11 lines deleted and 7 added across 8 source files. |
 | Dependencies removed | 0. Knip and the import checks found no unused packages. |
 | Dependencies recategorised | 5 `@types/*` packages moved to `devDependencies` |
 | Assets removed | 0. All 4 `public/` assets are in use. |
-| Unused exports | 13 → 5. The 5 left are kept on purpose (see `CODEBASE_AUDIT.md`). |
+| Unused exports | 11 → 5. The 5 left are kept on purpose (see `CODEBASE_AUDIT.md`). |
 | Unused imports or locals | 2 → 0 |
 | New docs | `CODEBASE_AUDIT.md`, `DEPENDENCIES.md`, `TECHNICAL_DEBT.md`, `PROGRESS.md`, `CHANGELOG.md`. `CLEANUP_LOG.md` was extended. |
 
@@ -91,12 +91,12 @@ Phase 2 ran from `2784ab2` to `817fc0d` on `Trying-structuring` (2026-12-10). Th
 | Lines of source | 8,210 | 8,206 |
 | Direct dependencies | 23 runtime / 8 dev | 18 runtime / 13 dev |
 | Packages a production-only install skips | — | 21 more (type packages) |
-| Unused exports (Knip, tests counted) | 13 | 5 (all kept on purpose) |
+| Unused exports (Knip, tests counted) | 11 | 5 (all kept on purpose) |
 | Client JS | 700,175 B | 700,141 B |
 | Client CSS | 63,190 B | 63,190 B |
 | Deprecated packages | 0 | 0 |
 
-Combined Phases 1 and 2, from `b858e2f`, excluding docs and the lockfile: 14 files changed, 103 lines deleted, 12 lines changed. 2 files, 3 packages and 1 duplicate package entry removed.
+Combined Phases 1 and 2, from `b858e2f`, excluding docs and the lockfile: 14 files changed, 103 lines deleted, 12 lines added. 2 files, 3 packages and 1 duplicate package entry removed.
 
 ### Final validation (`817fc0d`)
 
@@ -137,3 +137,21 @@ Combined Phases 1 and 2, from `b858e2f`, excluding docs and the lockfile: 14 fil
 Suggested first steps for Phase 3:
 - Add a `test` script and a separate test database (TD-6, TD-7), so the restructuring has a safe test run.
 - Merge the duplicate helpers before splitting `server.ts`.
+
+## Verification audit and follow-up (2026-12-11)
+
+Phase 1 (`2784ab2`) and Phase 2 (`95fbea2`) were installed, built and tested from clean clones. Verdict: **conditional pass**, with no regressions found. The two minor issues it raised are now fixed:
+
+- **Unused CSS variables removed:** `--forest-hover` and `--forest-active` (`globals.css`), and `--legal-card-bg`, `--legal-forest-hover` and `--legal-mint` (`legal.module.css`).
+- **Wrong figures corrected** in this file, `CLEANUP_LOG.md`, `CODEBASE_AUDIT.md`, `DEPENDENCIES.md` and `TECHNICAL_DEBT.md`.
+
+The tables above describe Phase 2 as it ended at `817fc0d`. After this follow-up:
+
+| Metric | Phase 2 end | After follow-up |
+|---|---|---|
+| Lines of source | 8,206 | 8,201 |
+| Lines of CSS | 2,541 | 2,536 |
+| Client JS | 700,141 B | 700,141 B |
+| Client CSS | 63,190 B | 63,072 B |
+
+Checks: typecheck passes, 34 / 34 unit tests pass, and the build passes. Apart from the 5 variables, the built CSS is unchanged. The database test wasn't rerun, because no code changed and it writes to the real database.
