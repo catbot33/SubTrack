@@ -1,11 +1,23 @@
+import type { Prisma } from '@prisma/client';
 import prisma from './db.ts';
-import { sendWhatsAppMessage, sendWhatsAppTemplate } from './whatsapp-service.ts';
-import { buildRenewalMessage, dateKeyInTimeZone, daysBetweenCalendarDates, rollRenewalForward } from './reminder-utils.ts';
+import { sendWhatsAppMessage, sendWhatsAppTemplate, UNCONFIRMED_MESSAGE, WhatsAppUncertainError } from './whatsapp-service.ts';
+import { dateKeyInTimeZone, dueReminder, nextDateChange, rollRenewalForward } from './reminder-utils.ts';
 
-let timer: ReturnType<typeof setInterval> | undefined;
+// The scheduler sleeps until something is due. Routes that change reminders call runReminderCycle()
+// themselves, and the hourly check is a safety net for anything changed outside this process.
+const MAX_SLEEP_MS = 60 * 60 * 1000;
+const ERROR_RETRY_MS = 60_000;
+const MAX_ATTEMPTS = 3;
+// Sending takes 90 seconds at most, so after 2 minutes the process that was sending has stopped.
+const SENDING_TIMEOUT_MS = 2 * 60_000;
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+let started = false;
 let running = false;
+let runAgain = false;
 
-async function reconcileRenewals(now: Date) {
+/** Returns when the next user's calendar date changes, which is when new renewal reminders can become due. */
+async function reconcileRenewals(now: Date): Promise<number> {
   const subscriptions = await prisma.subscription.findMany({
     where: { renewalOrEndDate: { not: null } },
     include: { user: true },
@@ -13,29 +25,81 @@ async function reconcileRenewals(now: Date) {
   for (const subscription of subscriptions) {
     if (!subscription.renewalOrEndDate) continue;
     const todayKey = dateKeyInTimeZone(now, subscription.user.timeZone);
-    let renewalKey = subscription.renewalOrEndDate.toISOString().slice(0, 10);
+    const renewalKey = subscription.renewalOrEndDate.toISOString().slice(0, 10);
     if (subscription.tag !== 'trial' && renewalKey < todayKey && subscription.billingFrequency) {
       const rolled = rollRenewalForward(renewalKey, subscription.billingFrequency, todayKey);
       if (rolled !== renewalKey) {
-        renewalKey = rolled;
-        await prisma.subscription.update({ where: { id: subscription.id }, data: { renewalOrEndDate: new Date(`${rolled}T00:00:00Z`) } });
+        subscription.renewalOrEndDate = new Date(`${rolled}T00:00:00Z`);
+        await prisma.subscription.update({ where: { id: subscription.id }, data: { renewalOrEndDate: subscription.renewalOrEndDate } });
       }
     }
-    if (!subscription.reminderEnabled || !subscription.user.whatsappNumber) continue;
-    const daysRemaining = daysBetweenCalendarDates(todayKey, renewalKey);
-    if (daysRemaining < 1 || daysRemaining > subscription.user.reminderLeadDays) continue;
-    const deliveryKey = `renewal:${subscription.id}:${renewalKey}:${daysRemaining}`;
-    await prisma.reminderDelivery.upsert({
-      where: { deliveryKey }, update: {},
-      create: {
+    const due = dueReminder(subscription, subscription.user, now);
+    if (!due) continue;
+    const { count } = await prisma.reminderDelivery.createMany({
+      data: {
         userEmail: subscription.userEmail,
         subscriptionId: subscription.id,
         kind: 'renewal',
-        deliveryKey,
-        message: buildRenewalMessage(subscription.serviceName, renewalKey, daysRemaining, subscription.amount),
+        deliveryKey: due.deliveryKey,
+        message: due.message,
         scheduledFor: now,
       },
+      skipDuplicates: true,
     });
+    // An edit cancels reminders that haven't been sent. If the same one is still due, bring it back.
+    // scheduledFor is left alone, so a reminder waiting to retry keeps waiting.
+    if (!count) await prisma.reminderDelivery.updateMany({ where: { deliveryKey: due.deliveryKey, status: 'cancelled' }, data: { status: 'pending', message: due.message, lastError: null } });
+  }
+  const timeZones = new Set(subscriptions.map((subscription) => subscription.user.timeZone));
+  return Math.min(...[...timeZones].map((timeZone) => nextDateChange(now, timeZone).getTime()));
+}
+
+type Delivery = Prisma.ReminderDeliveryGetPayload<{ include: { user: true; subscription: true } }>;
+
+/** The reminder to send, if this delivery is still today's reminder for its subscription. */
+function currentReminder(delivery: Delivery, now: Date) {
+  const due = delivery.subscription && dueReminder(delivery.subscription, delivery.user, now);
+  return due?.deliveryKey === delivery.deliveryKey ? due : null;
+}
+
+/**
+ * WhatsApp may already have delivered this message, and there is no way to ask. Another reminder goes out
+ * tomorrow, so it isn't repeated. Only the last reminder before a renewal is sent once more, because a repeat
+ * is better than missing the renewal.
+ */
+function afterUncertainSend(delivery: Delivery, attempts: number, now: Date): Prisma.ReminderDeliveryUpdateManyMutationInput {
+  const resend = currentReminder(delivery, now)?.isLast && attempts < MAX_ATTEMPTS && delivery.lastError !== UNCONFIRMED_MESSAGE;
+  return resend ? { status: 'pending', scheduledFor: now, lastError: UNCONFIRMED_MESSAGE } : { status: 'unconfirmed', lastError: UNCONFIRMED_MESSAGE };
+}
+
+/** A crash while sending leaves a delivery in 'sending'. */
+async function recoverInterrupted(now: Date) {
+  const interrupted = await prisma.reminderDelivery.findMany({
+    where: { status: 'sending', updatedAt: { lt: new Date(now.getTime() - SENDING_TIMEOUT_MS) } },
+    include: { user: true, subscription: true },
+  });
+  for (const delivery of interrupted) {
+    // Matching on updatedAt lets only one process recover it.
+    await prisma.reminderDelivery.updateMany({
+      where: { id: delivery.id, status: 'sending', updatedAt: delivery.updatedAt },
+      data: afterUncertainSend(delivery, delivery.attempts, now),
+    });
+  }
+}
+
+// Results the database hasn't accepted yet. Without this, a message WhatsApp accepted would look unsent.
+const unsavedResults = new Map<string, Prisma.ReminderDeliveryUpdateManyArgs>();
+
+async function saveResult(id: string, attempts: number, data: Prisma.ReminderDeliveryUpdateManyMutationInput) {
+  // 'sent' is always true. Anything else only applies if this attempt is still the latest one.
+  unsavedResults.set(id, { where: data.status === 'sent' ? { id } : { id, attempts, status: 'sending' }, data });
+  await saveResults();
+}
+
+async function saveResults() {
+  for (const [id, update] of unsavedResults) {
+    await prisma.reminderDelivery.updateMany(update);
+    unsavedResults.delete(id);
   }
 }
 
@@ -47,43 +111,63 @@ async function dispatchPending(now: Date) {
     take: 10,
   });
   for (const delivery of deliveries) {
-    const claimed = await prisma.reminderDelivery.updateMany({ where: { id: delivery.id, status: 'pending' }, data: { status: 'sending', attempts: { increment: 1 } } });
-    if (!claimed.count) continue;
-    if (!delivery.user.whatsappNumber || (delivery.kind === 'renewal' && !delivery.subscription?.reminderEnabled)) {
-      await prisma.reminderDelivery.update({ where: { id: delivery.id }, data: { status: 'cancelled', lastError: 'The WhatsApp connection or reminder was disabled.' } });
+    const renewal = delivery.kind === 'renewal' ? currentReminder(delivery, now) : null;
+    if (!delivery.user.whatsappNumber || (delivery.kind === 'renewal' && !renewal)) {
+      await prisma.reminderDelivery.updateMany({ where: { id: delivery.id, status: 'pending' }, data: { status: 'cancelled', lastError: 'This reminder is no longer due.' } });
       continue;
     }
+    const claimed = await prisma.reminderDelivery.updateMany({ where: { id: delivery.id, status: 'pending' }, data: { status: 'sending', attempts: { increment: 1 } } });
+    if (!claimed.count) continue;
+    const attempts = delivery.attempts + 1;
+    let result: Prisma.ReminderDeliveryUpdateManyMutationInput;
     try {
-      const providerMessageId = delivery.kind === 'connection_test'
-        ? await sendWhatsAppTemplate(delivery.user.whatsappNumber)
-        : await sendWhatsAppMessage(delivery.user.whatsappNumber, delivery.message);
-      await prisma.reminderDelivery.update({ where: { id: delivery.id }, data: { status: 'sent', sentAt: new Date(), providerMessageId, lastError: null } });
+      const providerMessageId = renewal
+        ? await sendWhatsAppMessage(delivery.user.whatsappNumber, renewal.message)
+        : await sendWhatsAppTemplate(delivery.user.whatsappNumber);
+      result = { status: 'sent', sentAt: new Date(), providerMessageId, lastError: null };
+      if (renewal) result.message = renewal.message;
       console.log('[reminders] WhatsApp accepted delivery', { deliveryId: delivery.id, kind: delivery.kind, providerMessageId: Boolean(providerMessageId) });
     } catch (error) {
       const message = error instanceof Error ? error.message.slice(0, 500) : 'WhatsApp delivery failed.';
-      console.error('[reminders] WhatsApp delivery rejected', { deliveryId: delivery.id, kind: delivery.kind, attempt: delivery.attempts + 1, error: message });
-      const retry = delivery.attempts + 1 < 3;
-      await prisma.reminderDelivery.update({
-        where: { id: delivery.id },
-        data: retry
-          ? { status: 'pending', scheduledFor: new Date(Date.now() + Math.min(10, 2 ** delivery.attempts) * 60_000), lastError: message }
-          : { status: 'failed', lastError: message },
-      });
+      const uncertain = error instanceof WhatsAppUncertainError;
+      console.error(`[reminders] WhatsApp delivery ${uncertain ? 'unconfirmed' : 'rejected'}`, { deliveryId: delivery.id, kind: delivery.kind, attempt: attempts, error: message });
+      if (uncertain) result = afterUncertainSend(delivery, attempts, now);
+      else if (attempts < MAX_ATTEMPTS) result = { status: 'pending', scheduledFor: new Date(Date.now() + Math.min(10, 2 ** delivery.attempts) * 60_000), lastError: message };
+      else result = { status: 'failed', lastError: message };
     }
+    // Outside the try block, so a database error is never mistaken for a rejected message.
+    await saveResult(delivery.id, attempts, result);
   }
 }
 
 export async function runReminderCycle(now = new Date()): Promise<void> {
-  if (running) return;
+  if (running) { runAgain = true; return; }
   running = true;
-  try { await reconcileRenewals(now); await dispatchPending(now); }
-  catch (error) { console.error('Reminder cycle failed:', error instanceof Error ? error.message : error); }
+  let wakeAt = Date.now() + ERROR_RETRY_MS;
+  try {
+    await saveResults();
+    const nextDate = await reconcileRenewals(now);
+    await recoverInterrupted(now);
+    await dispatchPending(now);
+    const sending = await prisma.reminderDelivery.findFirst({ where: { status: 'sending' }, orderBy: { updatedAt: 'asc' }, select: { updatedAt: true } });
+    const nextRecovery = sending ? sending.updatedAt.getTime() + SENDING_TIMEOUT_MS : Infinity;
+    const nextDelivery = await prisma.reminderDelivery.findFirst({ where: { status: 'pending' }, orderBy: { scheduledFor: 'asc' }, select: { scheduledFor: true } });
+    wakeAt = Math.min(nextDate, nextRecovery, nextDelivery?.scheduledFor.getTime() ?? Infinity);
+  } catch (error) { console.error('Reminder cycle failed:', error instanceof Error ? error.message : error); }
   finally { running = false; }
+  if (runAgain) { runAgain = false; wakeAt = 0; }
+  scheduleNextCycle(wakeAt);
+}
+
+function scheduleNextCycle(wakeAt: number): void {
+  if (!started) return;
+  clearTimeout(timer);
+  timer = setTimeout(() => void runReminderCycle(), Math.min(MAX_SLEEP_MS, Math.max(1_000, wakeAt - Date.now())));
+  timer.unref?.();
 }
 
 export function startReminderScheduler(): void {
-  if (timer) return;
+  if (started) return;
+  started = true;
   void runReminderCycle();
-  timer = setInterval(() => void runReminderCycle(), 5_000);
-  timer.unref?.();
 }

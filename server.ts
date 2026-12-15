@@ -21,7 +21,7 @@ import {
 } from './Workers/extractor/extraction-jobs.ts';
 import type { SubscriptionResult } from './Workers/extractor/types.ts';
 import { subscriptionStore, SubscriptionValidationError } from './Workers/subscription-store.ts';
-import { enqueueGmailPush, registerWatch, saveGmailConnection, serializeCandidate, startGmailWatchWorker, webhookTokenIsValid } from './Workers/gmail-watch.ts';
+import { connectionStatus, enqueueGmailPush, registerWatch, saveGmailConnection, serializeCandidate, startGmailWatchWorker, webhookTokenIsValid } from './Workers/gmail-watch.ts';
 import {
   passport,
   generateSessionToken,
@@ -274,6 +274,7 @@ app.get('/api/subscriptions', authenticateJWT, async (req: Request, res: Respons
 app.post('/api/subscriptions', authenticateJWT, async (req: Request, res: Response) => {
   try {
     const subscription = await subscriptionStore.addManual(req.user!, req.body);
+    void runReminderCycle();
     res.status(201).json({ subscription });
   } catch (error) {
     res.status(error instanceof SubscriptionValidationError ? 400 : 500).json({
@@ -358,11 +359,12 @@ app.patch('/api/settings/reminders', authenticateJWT, async (req: Request, res: 
 app.patch('/api/settings/monitoring', authenticateJWT, async (req: Request, res: Response) => {
   if (typeof req.body?.paused !== 'boolean') { res.status(400).json({ error: 'Choose whether live monitoring is paused.' }); return; }
   try {
-    const connections = await prisma.gmailConnection.findMany({ where: { ownerEmail: req.user!.email }, select: { gmailEmail: true } });
+    const connections = await prisma.gmailConnection.findMany({ where: { ownerEmail: req.user!.email, watchStatus: { not: 'reconnect_required' } }, select: { gmailEmail: true } });
     const emails = connections.map((item) => item.gmailEmail);
     await prisma.$transaction([
       prisma.user.update({ where: { email: req.user!.email }, data: { monitoringPaused: req.body.paused } }),
-      prisma.gmailConnection.updateMany({ where: { ownerEmail: req.user!.email }, data: { watchStatus: req.body.paused ? 'paused' : 'pending', lastError: null } }),
+      // A mailbox that needs a new sign-in keeps saying so. Pausing or resuming can't fix that.
+      prisma.gmailConnection.updateMany({ where: { ownerEmail: req.user!.email, watchStatus: { not: 'reconnect_required' } }, data: { watchStatus: req.body.paused ? 'paused' : 'pending', lastError: null } }),
     ]);
     if (!req.body.paused) await prisma.gmailWebhookEvent.updateMany({ where: { emailAddress: { in: emails }, status: 'paused' }, data: { status: 'pending', lastError: null } });
     if (!req.body.paused) void Promise.allSettled(emails.map((email) => registerWatch(email)));
@@ -379,7 +381,13 @@ app.delete('/api/settings/subscriptions', authenticateJWT, async (req: Request, 
 
 app.delete('/api/settings/account', authenticateJWT, async (req: Request, res: Response) => {
   try {
-    await prisma.user.deleteMany({ where: { email: req.user!.email } });
+    // Gmail events have no foreign key to the user, so they don't cascade with the account.
+    const mailboxes = await prisma.gmailConnection.findMany({ where: { ownerEmail: req.user!.email }, select: { gmailEmail: true } });
+    await prisma.$transaction([
+      // Mailbox before events, the same lock order as the Gmail worker, so the two can't deadlock.
+      prisma.user.deleteMany({ where: { email: req.user!.email } }),
+      prisma.gmailWebhookEvent.deleteMany({ where: { emailAddress: { in: mailboxes.map((item) => item.gmailEmail) } } }),
+    ]);
     res.clearCookie('session_token');
     res.clearCookie('gmail_connection');
     res.clearCookie('oauth_intent');
@@ -574,6 +582,7 @@ app.post('/api/extraction/confirm', authenticateJWT, async (req: Request, res: R
     res.status(500).json({ error: 'Unable to save subscriptions. Your review is still available; please retry.' });
     return;
   }
+  void runReminderCycle();
   const job = original.stage === 'confirmed' ? original : confirmExtractionJob(jobId, req.user!.id, subscriptions);
   if (!job) {
     res.status(409).json({ error: 'This extraction is not ready to confirm.' });
@@ -586,18 +595,23 @@ app.get('/api/review-candidates', authenticateJWT, async (req: Request, res: Res
   res.set('Cache-Control', 'no-store');
   try {
     const userEmail = req.user!.email.toLowerCase();
-    let connections = await prisma.gmailConnection.findMany({ where: { ownerEmail: userEmail }, select: { watchStatus: true, watchExpiration: true, lastError: true } });
+    const loadConnections = () => prisma.gmailConnection.findMany({
+      where: { ownerEmail: userEmail }, orderBy: { createdAt: 'asc' },
+      select: { watchStatus: true, watchExpiration: true, lastError: true, owner: { select: { monitoringPaused: true } } },
+    });
+    let connections = await loadConnections();
     if (!connections.length) {
       const cookieTokens = openGmailTokens(req.cookies.gmail_connection);
       if (cookieTokens) {
         await saveGmailConnection(userEmail, cookieTokens);
-        connections = await prisma.gmailConnection.findMany({ where: { ownerEmail: userEmail }, select: { watchStatus: true, watchExpiration: true, lastError: true } });
+        connections = await loadConnections();
       }
     }
     const records = await prisma.reviewCandidate.findMany({ where: { userEmail, status: 'pending' }, orderBy: { receivedAt: 'desc' }, take: 200 });
+    const connection = connections.find((item) => item.watchStatus === 'reconnect_required') ?? connections[0];
     res.json({
       candidates: records.map(serializeCandidate),
-      monitoring: connections[0] ? { status: connections[0].watchStatus, expiresAt: connections[0].watchExpiration?.toISOString() || null, error: connections[0].lastError }
+      monitoring: connection ? { status: connectionStatus(connection.watchStatus, connection.owner.monitoringPaused), expiresAt: connection.watchExpiration?.toISOString() || null, error: connection.lastError }
         : { status: 'disconnected', expiresAt: null, error: null },
     });
   } catch { res.status(500).json({ error: 'Unable to load new Gmail findings.' }); }
@@ -609,11 +623,11 @@ app.get('/api/connections/gmail', authenticateJWT, async (req: Request, res: Res
     const connections = await prisma.gmailConnection.findMany({
       where: { ownerEmail: req.user!.email.toLowerCase() },
       orderBy: { createdAt: 'asc' },
-      select: { gmailEmail: true, watchStatus: true, lastSyncAt: true, createdAt: true, lastError: true },
+      select: { gmailEmail: true, watchStatus: true, lastSyncAt: true, createdAt: true, lastError: true, owner: { select: { monitoringPaused: true } } },
     });
     res.json({ connections: connections.map((connection) => ({
       email: connection.gmailEmail,
-      status: connection.watchStatus,
+      status: connectionStatus(connection.watchStatus, connection.owner.monitoringPaused),
       connectedAt: connection.createdAt.toISOString(),
       lastSyncAt: connection.lastSyncAt?.toISOString() || null,
       error: connection.lastError,
@@ -654,6 +668,7 @@ app.post('/api/review-candidates/confirm', authenticateJWT, async (req: Request,
   }
   try {
     const savedSubscriptions = await subscriptionStore.addExtracted(req.user!, subscriptions);
+    void runReminderCycle();
     await prisma.reviewCandidate.updateMany({ where: { id: { in: candidateIds }, userEmail }, data: { status: 'confirmed' } });
     res.json({ success: true, count: subscriptions.length, savedSubscriptions });
   } catch { res.status(500).json({ error: 'Unable to save these subscriptions. Your review is still available.' }); }

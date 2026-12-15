@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRightUpIcon, BellIcon, CloseCircleIcon, DocumentTextIcon, EyeIcon, Logout2Icon, PenNewSquareIcon, ScaleIcon, ShieldCheckIcon, TrashBinMinimalisticIcon, UserCircleIcon } from '@solar-icons/react/linear';
 import styles from './dashboard.module.css';
+import { gmailHealth, useGmailConnections } from './gmail-status';
 
 type Profile = { name: string; email: string; avatar?: string };
 type SettingsData = { profile: Profile; monitoringPaused: boolean; subscriptions: number; remindersOn: number; gmailConnections: number };
@@ -27,6 +28,7 @@ export default function SettingsPanel({ user, onProfileChange, onSubscriptionsCl
   onNotify: (message: string, error?: boolean) => void;
 }) {
   const [data, setData] = useState<SettingsData | null>(null);
+  const { connections, error: gmailError, refresh: refreshGmail } = useGmailConnections();
   const [busy, setBusy] = useState('');
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const [nameDraft, setNameDraft] = useState(user.name);
@@ -52,7 +54,7 @@ export default function SettingsPanel({ user, onProfileChange, onSubscriptionsCl
       const response = await fetch(path, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Unable to save the setting.');
-      await refresh();
+      await Promise.all([refresh(), refreshGmail()]);
       onNotify(success);
     } catch (cause) { onNotify(cause instanceof Error ? cause.message : 'Unable to save the setting.', true); }
     finally { setBusy(''); }
@@ -76,6 +78,16 @@ export default function SettingsPanel({ user, onProfileChange, onSubscriptionsCl
     finally { setBusy(''); }
   };
 
+  const health = (connections ?? []).map(gmailHealth);
+  const needReconnect = health.filter((item) => item === 'reconnect').length;
+  let monitoringTitle = 'Monitoring is active';
+  if (data?.monitoringPaused) monitoringTitle = 'Monitoring is on hold';
+  else if (gmailError) monitoringTitle = 'Monitoring status is unavailable';
+  else if (!connections) monitoringTitle = 'Checking monitoring…';
+  else if (!connections.length) monitoringTitle = 'No Gmail connected';
+  else if (needReconnect) monitoringTitle = needReconnect === connections.length ? 'Monitoring has stopped' : 'Monitoring is partly active';
+  else if (health.includes('retrying')) monitoringTitle = 'Gmail can’t be checked right now';
+  else if (health.includes('connecting')) monitoringTitle = 'Connecting to Gmail…';
   const remindersEnabled = Boolean(data?.subscriptions && data.remindersOn === data.subscriptions);
   const choosePhoto = async (file?: File) => {
     if (!file) return;
@@ -120,7 +132,7 @@ export default function SettingsPanel({ user, onProfileChange, onSubscriptionsCl
 
       <section className={styles.settingsCard} aria-labelledby="monitoring-settings-title">
         <div className={styles.settingsCardHeading}><span><EyeIcon aria-hidden="true" /></span><div><h3 id="monitoring-settings-title">Live monitoring</h3><p>Pause or continue checking connected Gmail inboxes.</p></div></div>
-        <div className={styles.settingRow}><div><strong>{data?.monitoringPaused ? 'Monitoring is on hold' : 'Monitoring is active'}</strong><small>{data ? `${data.gmailConnections} Gmail ${data.gmailConnections === 1 ? 'connection' : 'connections'}` : 'Loading…'}</small></div><button className={styles.secondaryButton} type="button" disabled={!data || Boolean(busy)} onClick={() => void update('monitoring', '/api/settings/monitoring', { paused: !data?.monitoringPaused }, data?.monitoringPaused ? 'Live monitoring continued.' : 'Live monitoring paused.')}>{busy === 'monitoring' ? 'Saving…' : data?.monitoringPaused ? 'Continue' : 'Pause'}</button></div>
+        <div className={styles.settingRow}><div><strong>{monitoringTitle}</strong><small>{data ? `${data.gmailConnections} Gmail ${data.gmailConnections === 1 ? 'connection' : 'connections'}` : 'Loading…'}{needReconnect ? <> · {needReconnect} {needReconnect === 1 ? 'needs' : 'need'} a new sign-in. <a href="/auth/google/connect">Reconnect Gmail</a></> : null}</small></div><button className={styles.secondaryButton} type="button" disabled={!data || Boolean(busy)} onClick={() => void update('monitoring', '/api/settings/monitoring', { paused: !data?.monitoringPaused }, data?.monitoringPaused ? 'Live monitoring continued.' : 'Live monitoring paused.')}>{busy === 'monitoring' ? 'Saving…' : data?.monitoringPaused ? 'Continue' : 'Pause'}</button></div>
       </section>
 
       <section className={styles.settingsCard} aria-labelledby="legal-settings-title">

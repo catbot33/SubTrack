@@ -6,6 +6,32 @@ export const GMAIL_UPDATES_QUERY = 'category:updates -category:promotions';
 export type GmailWatch = { historyId: string; expiration?: Date };
 export type GmailHistory = { messageIds: string[]; historyId: string };
 
+export const GMAIL_ACCESS_PROBLEMS = {
+  expired: 'Gmail access expired or was revoked.',
+  permission: 'Gmail permission is missing. Allow SubTrack to read your email when you reconnect.',
+  blocked: 'Your organization has blocked Gmail access for SubTrack. Ask its administrator to allow it, then reconnect.',
+};
+
+/**
+ * Finds errors that only signing in again can fix. Anything else, including quota limits (also sent as 403),
+ * outages and server configuration mistakes, returns null and is worth retrying.
+ */
+export function gmailAccessProblem(error: unknown): keyof typeof GMAIL_ACCESS_PROBLEMS | null {
+  const failure = error as { message?: string; code?: unknown; response?: { status?: number; data?: { error?: unknown } } } | null;
+  const details = failure?.response?.data?.error;
+  // Google's sign-in server reports errors as a plain string. Only these mean the user's own access is gone.
+  if (typeof details === 'string') return details === 'invalid_grant' ? 'expired' : null;
+  if (failure?.message === 'invalid_grant' || /^No (access, )?refresh token/i.test(failure?.message ?? '')) return 'expired';
+  const status = Number(failure?.response?.status ?? failure?.code);
+  if (status === 401) return 'expired';
+  if (status !== 403) return null;
+  const api = details as { message?: string; errors?: Array<{ reason?: string }>; details?: Array<{ reason?: string }> } | undefined;
+  const reasons = [...api?.errors ?? [], ...api?.details ?? []].map((item) => item.reason);
+  if (reasons.includes('domainPolicy')) return 'blocked';
+  if (reasons.includes('insufficientPermissions') || reasons.includes('ACCESS_TOKEN_SCOPE_INSUFFICIENT') || /insufficient authentication scopes/i.test(api?.message ?? '')) return 'permission';
+  return null;
+}
+
 export class GmailService {
   private readonly gmail: gmail_v1.Gmail;
 

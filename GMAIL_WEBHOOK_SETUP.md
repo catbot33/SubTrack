@@ -22,8 +22,13 @@ The server renews watches that expire within 24 hours and also reconciles Gmail
 history every 15 minutes in case a push notification is delayed or dropped.
 Pub/Sub events are stored before processing, retried up to five times, and
 de-duplicated by Pub/Sub message ID. If Gmail expires an old history cursor,
-SubTrack safely rechecks the most recent seven days before resuming incremental sync.
+SubTrack rechecks mail back to the last sync (7 to 30 days) before resuming incremental sync.
 
 For local development without a public Pub/Sub endpoint, SubTrack falls back to
 Gmail history polling once per minute. This is configured with
 `GMAIL_FALLBACK_INTERVAL_MS=60000` and starts after Gmail is connected.
+A longer interval, such as `900000` (15 minutes), lets a database that sleeps
+when idle do so between checks.
+
+If Google rejects a saved sign-in, SubTrack stops syncing that mailbox and asks
+the user to reconnect it. Finished events are removed automatically.

@@ -11,6 +11,15 @@ export function dateKeyInTimeZone(date: Date, timeZone: string): string {
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
+/** First moment after `now` when the calendar date changes in the time zone. Every zone's offset is a multiple of 15 minutes. */
+export function nextDateChange(now: Date, timeZone: string): Date {
+  const step = 15 * 60_000;
+  const today = dateKeyInTimeZone(now, timeZone);
+  let next = (Math.floor(now.getTime() / step) + 1) * step;
+  while (dateKeyInTimeZone(new Date(next), timeZone) === today) next += step;
+  return new Date(next);
+}
+
 export function daysBetweenCalendarDates(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
 }
@@ -37,6 +46,22 @@ export function rollRenewalForward(dateKey: string, frequency: string, todayKey:
     current = next;
   }
   return current;
+}
+
+type ReminderSubscription = { id: string; serviceName: string; amount: string | null; renewalOrEndDate: Date | null; reminderEnabled: boolean };
+type ReminderUser = { whatsappNumber: string | null; reminderLeadDays: number; timeZone: string };
+
+/** The reminder a subscription should send today, or null. Both creating and sending use this, so an edit can't leave them disagreeing. */
+export function dueReminder(subscription: ReminderSubscription, user: ReminderUser, now: Date): { deliveryKey: string; message: string; isLast: boolean } | null {
+  if (!subscription.renewalOrEndDate || !subscription.reminderEnabled || !user.whatsappNumber) return null;
+  const renewalKey = subscription.renewalOrEndDate.toISOString().slice(0, 10);
+  const daysRemaining = daysBetweenCalendarDates(dateKeyInTimeZone(now, user.timeZone), renewalKey);
+  if (daysRemaining < 1 || daysRemaining > user.reminderLeadDays) return null;
+  return {
+    deliveryKey: `renewal:${subscription.id}:${renewalKey}:${daysRemaining}`,
+    message: buildRenewalMessage(subscription.serviceName, renewalKey, daysRemaining, subscription.amount),
+    isLast: daysRemaining === 1,
+  };
 }
 
 export function buildRenewalMessage(serviceName: string, renewalDate: string, daysRemaining: number, amount?: string | null): string {

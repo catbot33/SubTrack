@@ -7,6 +7,23 @@ export class WhatsAppDeliveryError extends Error {
   constructor(message: string, code?: number) { super(message); this.code = code; }
 }
 
+/** WhatsApp may or may not have sent the message. It has no idempotency key, so sending again can deliver it twice. */
+export class WhatsAppUncertainError extends Error {
+  constructor() { super(UNCONFIRMED_MESSAGE); }
+}
+export const UNCONFIRMED_MESSAGE = 'WhatsApp did not confirm this message. It may still have been delivered.';
+
+// Long enough that a slow reply is rarely mistaken for a lost one.
+const REQUEST_TIMEOUT_MS = 45_000;
+
+/** True when the request failed before a connection was made, so the message can't have been sent. */
+function neverConnected(error: unknown): boolean {
+  type NetworkError = { code?: string; syscall?: string; errors?: NetworkError[] };
+  const cause = (error as { cause?: NetworkError } | null)?.cause;
+  const failure = cause?.errors?.[0] ?? cause;
+  return failure?.syscall === 'connect' || failure?.syscall === 'getaddrinfo' || failure?.code === 'UND_ERR_CONNECT_TIMEOUT';
+}
+
 export function normalizeWhatsAppNumber(value: unknown): string {
   const digits = typeof value === 'string' ? value.replace(/\D/g, '') : '';
   if (!/^\d{8,15}$/.test(digits)) throw new Error('Enter a WhatsApp number with country code.');
@@ -23,13 +40,21 @@ function configuration() {
 
 async function postMessage(payload: Record<string, unknown>): Promise<string | undefined> {
   const { accessToken, phoneNumberId, apiVersion } = configuration();
-  const response = await fetch(`https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(15_000),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch (error) {
+    if (neverConnected(error)) throw new WhatsAppDeliveryError('WhatsApp could not be reached.');
+    throw new WhatsAppUncertainError();
+  }
   const body = await response.json().catch(() => ({})) as MetaError & MetaSuccess;
+  // An error without Meta's error body comes from a gateway, which can't say what happened to the message.
+  if (response.status >= 500 && !body.error) throw new WhatsAppUncertainError();
   if (!response.ok) throw new WhatsAppDeliveryError(body.error?.message || 'WhatsApp rejected the message.', body.error?.code);
   return body.messages?.[0]?.id;
 }

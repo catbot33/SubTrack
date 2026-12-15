@@ -6,6 +6,7 @@ import { ClockCircleIcon, LinkRoundIcon } from '@solar-icons/react/linear';
 import { FaWhatsapp } from 'react-icons/fa';
 import type { SavedSubscription } from '../../Workers/subscription-store';
 import styles from './dashboard.module.css';
+import { gmailHealth, useGmailConnections, type GmailConnection } from './gmail-status';
 
 type ReminderSettings = {
   whatsappNumber: string | null;
@@ -15,7 +16,6 @@ type ReminderSettings = {
   whatsappConfigured: boolean;
   latestTest: null | { status: string; scheduledFor: string; sentAt: string | null; lastError: string | null };
 };
-type GmailConnection = { email: string; status: string; connectedAt: string; lastSyncAt: string | null; error: string | null };
 
 function initials(name: string) { return name.trim().slice(0, 1).toUpperCase() || 'S'; }
 function renewalLabel(value?: string) {
@@ -30,11 +30,14 @@ async function getSettings(): Promise<ReminderSettings> {
   return data;
 }
 
-async function getGmailConnections(): Promise<GmailConnection[]> {
-  const response = await fetch('/api/connections/gmail', { cache: 'no-store' });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'Unable to load Gmail connections.');
-  return data.connections ?? [];
+function GmailStatus({ connection }: { connection: GmailConnection }) {
+  switch (gmailHealth(connection)) {
+    case 'ok': return 'Scanning complete · Monitoring new emails';
+    case 'connecting': return 'Connecting to Gmail…';
+    case 'paused': return 'Live monitoring is on hold';
+    case 'retrying': return 'Gmail can’t be checked right now · Retrying';
+    case 'reconnect': return <>{connection.error || 'Gmail access expired.'} <a href="/auth/google/connect">Reconnect Gmail</a></>;
+  }
 }
 
 export function RemindersPanel({
@@ -113,7 +116,8 @@ export function RemindersPanel({
 
 export function ConnectionsPanel() {
   const [settings, setSettings] = useState<ReminderSettings | null>(null);
-  const [gmailConnections, setGmailConnections] = useState<GmailConnection[]>([]);
+  const { connections, error: gmailError } = useGmailConnections();
+  const gmailConnections = connections ?? [];
   const [number, setNumber] = useState('');
   const [editing, setEditing] = useState(false);
   const [confirmingRemoval, setConfirmingRemoval] = useState(false);
@@ -122,8 +126,7 @@ export function ConnectionsPanel() {
 
   const refresh = useCallback(async () => {
     try {
-      const [nextSettings, nextGmailConnections] = await Promise.all([getSettings(), getGmailConnections()]);
-      setSettings(nextSettings); setGmailConnections(nextGmailConnections); setError('');
+      setSettings(await getSettings()); setError('');
     }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to load connections.'); }
   }, []);
@@ -164,7 +167,7 @@ export function ConnectionsPanel() {
 
   return <section className={styles.connectionsPage} aria-labelledby="connections-title">
     <div className={styles.remindersHeading}><p className={styles.sectionLabel}>Connections</p><h2 id="connections-title">Where reminders arrive.</h2></div>
-    {error ? <p className={styles.scanWarning} role="alert">{error}</p> : null}
+    {error || gmailError ? <p className={styles.scanWarning} role="alert">{error || gmailError}</p> : null}
     <div className={styles.connectionCards}>
     <article className={styles.gmailCard}>
       <span className={styles.gmailIcon} aria-hidden="true"><Image src="/gmail-logo.svg" alt="" width={28} height={28} /></span>
@@ -173,7 +176,7 @@ export function ConnectionsPanel() {
         <p>These inboxes have been scanned and are monitored for future subscription emails.</p>
         <div className={styles.gmailAccounts}>{gmailConnections.map((connection) => <div className={styles.gmailAccount} key={connection.email}>
           <strong>{connection.email}</strong>
-          <span>{connection.status === 'active' || connection.status === 'polling' ? 'Scanning complete · Monitoring new emails' : connection.status === 'paused' ? 'Live monitoring is on hold' : 'Connection needs attention'}</span>
+          <span><GmailStatus connection={connection} /></span>
         </div>)}</div>
         <a className={styles.connectButton} href="/auth/google/connect">Connect another Gmail</a>
       </> : <>
@@ -187,7 +190,7 @@ export function ConnectionsPanel() {
       {settings?.whatsappNumber && !editing ? <>
         <p className={styles.connectedNumber}>{settings.whatsappNumber}</p>
         <p>Used only for renewal reminders you enable.</p>
-        {status ? <p className={styles.connectionStatus} role="status">{status.status === 'sent' ? 'Confirmation accepted by WhatsApp.' : status.status === 'failed' ? `WhatsApp rejected the confirmation${status.lastError ? `: ${status.lastError}` : '.'}` : status.status === 'pending' || status.status === 'sending' ? 'Confirmation scheduled—sending shortly.' : ''}</p> : null}
+        {status ? <p className={styles.connectionStatus} role="status">{status.status === 'sent' ? 'Confirmation accepted by WhatsApp.' : status.status === 'unconfirmed' ? 'WhatsApp didn’t confirm this message. It may still arrive. Resend it if it doesn’t.' : status.status === 'failed' ? `WhatsApp rejected the confirmation${status.lastError ? `: ${status.lastError}` : '.'}` : status.status === 'pending' || status.status === 'sending' ? 'Confirmation scheduled—sending shortly.' : ''}</p> : null}
         {confirmingRemoval ? <div className={styles.removeConnectionPrompt} role="group" aria-label="Confirm removing WhatsApp number">
           <p>Remove this number and cancel its pending WhatsApp reminders?</p>
           <div className={styles.connectionActions}><button className={styles.secondaryButton} type="button" disabled={saving} onClick={() => setConfirmingRemoval(false)}>Keep number</button><button className={styles.disconnectButton} type="button" disabled={saving} onClick={() => void removeNumber()}>{saving ? 'Removing…' : 'Remove number'}</button></div>

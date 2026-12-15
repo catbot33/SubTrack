@@ -2,6 +2,18 @@
 
 All notable changes on the `Trying-structuring` branch.
 
+## Unreleased — Database load fixes
+
+Details, measurements and risks: `DATABASE_LOAD_FIXES.md`.
+
+- **Gmail event table:** one reusable fallback row per mailbox, automatic cleanup, no retries after Google rejects a sign-in, and events are deleted with the account. The dashboard asks the user to reconnect.
+- **Audit fixes:** cleanup only deletes finished events, only one worker syncs a mailbox at a time, reminders interrupted while sending are recovered, and dismissed findings stay dismissed.
+- **WhatsApp:** a message with an unknown outcome is no longer repeated, except for the last reminder before a renewal. New delivery status: `unconfirmed`.
+- **Reminders:** editing a subscription no longer loses a reminder that is still due.
+- **Gmail:** reconnecting no longer skips mail, missing permission asks the user to reconnect, rate limits don't, and Connections and Settings show the same status. Watch registration uses the mailbox lock.
+- **Tests:** added `Workers/extraction-confirm.test.ts`, an integration test for `/api/extraction/confirm`.
+- **Database polling:** the 5-second timers are gone. Reminders and Gmail events run when there is work or when something is due. Background dashboard tabs no longer poll.
+
 ## Unreleased — Phase 2 (dead code and dependencies), complete
 
 ### Follow-up to the verification audit

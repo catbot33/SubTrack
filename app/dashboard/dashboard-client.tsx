@@ -262,14 +262,18 @@ export default function DashboardClient({
   }, [autoStart, refreshCandidates, refreshSaved, startScan]);
 
   useEffect(() => {
-    const poll = setInterval(() => {
+    // A background tab doesn't poll. It refreshes as soon as the user comes back to it.
+    const refresh = () => {
+      if (document.hidden) return;
       void refreshCandidates().then((candidates) => {
         if (screen === 'Needs review' && view === 'idle' && candidates.length) {
           setSubscriptions(candidates); setJob(null); setView('review');
         }
       }).catch(() => undefined);
-    }, 15_000);
-    return () => clearInterval(poll);
+    };
+    const poll = setInterval(refresh, 15_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { clearInterval(poll); document.removeEventListener('visibilitychange', refresh); };
   }, [refreshCandidates, screen, view]);
 
   const savedCurrencyKey = [...new Set(saved.map((item) => parseSavedAmount(item.amount)?.currency).filter((currency): currency is string => Boolean(currency && currency !== 'USD')))].sort().join(',');

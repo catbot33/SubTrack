@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
+import { GMAIL_ACCESS_PROBLEMS, gmailAccessProblem } from './gmail-service.ts';
 
 export class ScanError extends Error {
   code: string;
@@ -20,14 +21,8 @@ export function boundedSetting(name: string, fallback: number, min: number, max:
 
 export function safeScanError(error: unknown, service: 'gmail' | 'ai'): ScanError {
   if (error instanceof ScanError) return error;
-  const failure = error as { code?: unknown; response?: { status?: number; data?: { error?: unknown } } };
-  const status = failure?.response?.status ?? failure?.code;
-  if (service === 'gmail' && (status === 401 || failure?.response?.data?.error === 'invalid_grant')) {
-    return new ScanError('Gmail access expired or was revoked. Reconnect Gmail to continue.', 'GMAIL_RECONNECT');
-  }
-  if (service === 'gmail' && status === 403) {
-    return new ScanError('Gmail denied read access. Reconnect with Gmail permission and check that the Gmail API is enabled.', 'GMAIL_RECONNECT');
-  }
+  const problem = service === 'gmail' ? gmailAccessProblem(error) : null;
+  if (problem) return new ScanError(GMAIL_ACCESS_PROBLEMS[problem], 'GMAIL_RECONNECT');
   return new ScanError(
     service === 'gmail' ? 'An email could not be read from Gmail. Try again.' : 'AI could not review this email. Try again.',
     service === 'gmail' ? 'GMAIL_READ_FAILED' : 'AI_RESPONSE_INVALID',
