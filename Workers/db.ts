@@ -24,6 +24,12 @@ declare global {
 }
 
 const pool = global.__pgPool ?? new Pool({ connectionString: process.env.DATABASE_URL || '' });
+// Neon closes idle connections when it sleeps. Without a listener Node treats that as fatal and exits;
+// the pool already drops the closed connection and opens a new one for the next query.
+if (!global.__pgPool) {
+  pool.on('error', (error) => console.error('[Database] An idle connection closed:', error.message));
+}
+
 export async function closeSubscriptionDatabaseForTests(): Promise<void> {
   await prisma.$disconnect();
   await pool.end();
