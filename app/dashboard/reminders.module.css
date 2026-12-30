@@ -1,0 +1,117 @@
+.remindersPage {
+  width: min(100%, 1062px);
+  align-self: start;
+}
+
+.connectionNotice {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -4px 0 18px;
+  padding: 12px 15px;
+  border: 1px solid #ead6dc;
+  border-radius: 12px;
+  background: #fff8fa;
+  color: #6f3146;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.connectionNotice svg { width: 18px; height: 18px; }
+.connectionNotice strong { margin-left: auto; color: var(--dash-forest); }
+
+.reminderMetrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 11px;
+  margin-bottom: 24px;
+}
+.reminderMetrics article {
+  min-height: 125px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 18px;
+  border-radius: 12px;
+}
+.reminderMetrics span { font-size: 12px; }
+.reminderMetrics strong { font-size: 30px; line-height: 1; letter-spacing: -.035em; }
+.reminderEnabledMetric { background: #70edc9; }
+.reminderDisabledMetric { background: #f7abc9; }
+.reminderProtectedMetric { background: #c1acf2; }
+.reminderLeadMetric { background: #effa83; }
+
+.reminderGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(340px, 1fr);
+  gap: 18px;
+}
+.coverageCard,
+.leadTimeCard {
+  overflow: hidden;
+  border: 1px solid var(--dash-border);
+  border-radius: 18px;
+  background: #fff;
+}
+.leadTimeCard { padding-bottom: 28px; background: #f8f7f3; border-color: transparent; }
+.cardHeading { padding: 22px 18px 20px; }
+.cardHeading p { margin: 0 0 7px; color: #626b65; font-size: 11px; }
+.cardHeading h3 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.035em; }
+.coverageRow {
+  min-height: 70px;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 42px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  border-top: 1px solid var(--dash-border);
+}
+.coverageIdentity { min-width: 0; display: grid; gap: 3px; }
+.coverageIdentity strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.coverageIdentity small { color: var(--dash-muted); font-size: 10px; }
+.coverageRow .serviceMark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #c9b2ff;
+  color: #102f29;
+  font-size: 11px;
+  font-weight: 600;
+}
+.coverageRow:nth-child(3n + 2) .serviceMark { background: #70edc9; }
+.coverageRow:nth-child(3n) .serviceMark { background: #f7abc9; }
+.coverageEmpty { min-height: 150px; display: grid; place-items: center; align-content: center; gap: 10px; padding: 24px; border-top: 1px solid var(--dash-border); color: var(--dash-muted); text-align: center; }
+.coverageEmpty svg { width: 25px; height: 25px; }
+.coverageEmpty p { margin: 0; font-size: 13px; }
+.leadChoices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; padding: 0 18px; }
+.leadChoices button {
+  min-height: 42px;
+  border: 1px solid var(--dash-border);
+  border-radius: var(--button-radius);
+  background: #fff;
+  color: #111411;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.leadChoices button[aria-pressed='true'] { border-color: var(--dash-forest); background: var(--dash-forest); color: #fff; }
+.leadChoices button:disabled { opacity: .6; cursor: wait; }
+.leadTimeCard > p { margin: 20px 18px 0; color: #4c554f; font-size: 11px; line-height: 1.45; }
+
+.connectionNotice:focus-visible,
+.leadChoices button:focus-visible { outline: 2px solid #4fbea0; outline-offset: 2px; }
+
+@media (max-width: 900px) {
+  .reminderGrid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  .reminderMetrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reminderGrid { grid-template-columns: 1fr; }
+  .leadChoices { grid-template-columns: 1fr; }
+}

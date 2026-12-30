@@ -18,6 +18,7 @@ import type { LibraryFilter } from './subscriptions-screen';
 import type { DashboardUser, Screen } from './types';
 import { useReview } from './use-review';
 import { useUsdRates } from './use-usd-rates';
+import shared from './shared.module.css';
 import styles from './dashboard.module.css';
 
 const workspaceNavigation = [
@@ -127,7 +128,7 @@ export default function DashboardClient({
         />;
       case 'Needs review':
         if (view !== 'idle') return reviewContent;
-        return review.openCancellations.length ? null : <section className={styles.emptyState}><h2>Nothing to review yet</h2><p className={styles.emptyDescription}>New findings from connected inboxes will appear here.</p></section>;
+        return review.openCancellations.length ? null : <section className={shared.emptyState}><h2>Nothing to review yet</h2><p className={shared.emptyDescription}>New findings from connected inboxes will appear here.</p></section>;
       case 'Reminders':
         return <RemindersScreen subscriptions={saved} savingId={reminderSaving} onToggle={toggleReminder} onOpenConnections={() => setScreen('Connections')} />;
       case 'Connections':
@@ -157,7 +158,7 @@ export default function DashboardClient({
             {workspaceNavigation.map((item) => {
               const active = screen === item.label;
               const Icon = active ? item.activeIcon : item.icon;
-              return <button type="button" className={active ? styles.activeNavItem : styles.navItem} aria-current={active ? 'page' : undefined} aria-label={item.label + (item.label === 'Needs review' && reviewCount ? ` (${reviewCount} pending)` : '')} onClick={() => selectScreen(item.label)} key={item.label}><Icon aria-hidden="true" /><span>{item.label}</span>{item.label === 'Needs review' && reviewCount ? <span className={styles.reviewBadge} aria-hidden="true">{reviewCount > 99 ? '99+' : reviewCount}</span> : null}</button>;
+              return <button type="button" className={active ? styles.activeNavItem : styles.navItem} aria-current={active ? 'page' : undefined} aria-label={item.label + (item.label === 'Needs review' && reviewCount ? ` (${reviewCount} pending)` : '')} onClick={() => selectScreen(item.label)} key={item.label}><Icon aria-hidden="true" /><span>{item.label}</span>{item.label === 'Needs review' && reviewCount ? <span className={`${shared.reviewBadge} ${styles.reviewBadge}`} aria-hidden="true">{reviewCount > 99 ? '99+' : reviewCount}</span> : null}</button>;
             })}
             <p className={styles.accountLabel}>Account</p>
             {accountNavigation.map((item) => {

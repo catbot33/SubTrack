@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CloseCircleIcon } from '@solar-icons/react/linear';
 import type { SavedSubscription } from '../../Workers/subscription-store';
 import { sameMerchant } from '../../Workers/merchant';
-import styles from './dashboard.module.css';
+import styles from './shared.module.css';
 
 export default function ManualSubscriptionDialog({ onClose, onSaved, saved, subscription }: {
   onClose: () => void;

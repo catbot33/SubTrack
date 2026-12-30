@@ -5,7 +5,8 @@ import { gmailHealth, useGmailConnections } from './gmail-status';
 import type { GmailConnection } from './gmail-status';
 import { getSettings } from './reminder-settings';
 import type { ReminderSettings } from './reminder-settings';
-import styles from './dashboard.module.css';
+import shared from './shared.module.css';
+import styles from './connections.module.css';
 
 function GmailStatus({ connection }: { connection: GmailConnection }) {
   switch (gmailHealth(connection)) {
@@ -69,8 +70,8 @@ export default function ConnectionsScreen() {
   const status = settings?.latestTest;
 
   return <section className={styles.connectionsPage} aria-labelledby="connections-title">
-    <div className={styles.remindersHeading}><p className={styles.sectionLabel}>Connections</p><h2 id="connections-title">Where reminders arrive.</h2></div>
-    {error || gmailError ? <p className={styles.scanWarning} role="alert">{error || gmailError}</p> : null}
+    <div className={shared.remindersHeading}><p className={shared.sectionLabel}>Connections</p><h2 id="connections-title">Where reminders arrive.</h2></div>
+    {error || gmailError ? <p className={shared.scanWarning} role="alert">{error || gmailError}</p> : null}
     <div className={styles.connectionCards}>
     <article className={styles.gmailCard}>
       <span className={styles.gmailIcon} aria-hidden="true"><Image src="/gmail-logo.svg" alt="" width={28} height={28} /></span>
@@ -81,10 +82,10 @@ export default function ConnectionsScreen() {
           <strong>{connection.email}</strong>
           <span><GmailStatus connection={connection} /></span>
         </div>)}</div>
-        <a className={styles.connectButton} href="/auth/google/connect">Connect another Gmail</a>
+        <a className={`${shared.connectButton} ${styles.connectButton}`} href="/auth/google/connect">Connect another Gmail</a>
       </> : <>
         <p>Connect an inbox to extract subscriptions and monitor future emails. This does not change your SubTrack login.</p>
-        <a className={styles.connectButton} href="/auth/google/connect">Connect Gmail</a>
+        <a className={`${shared.connectButton} ${styles.connectButton}`} href="/auth/google/connect">Connect Gmail</a>
       </>}
     </article>
     <article className={styles.whatsappCard}>
@@ -96,18 +97,18 @@ export default function ConnectionsScreen() {
         {status ? <p className={styles.connectionStatus} role="status">{status.status === 'sent' ? 'Confirmation accepted by WhatsApp.' : status.status === 'unconfirmed' ? 'WhatsApp didn’t confirm this message. It may still arrive. Resend it if it doesn’t.' : status.status === 'failed' ? `WhatsApp rejected the confirmation${status.lastError ? `: ${status.lastError}` : '.'}` : status.status === 'pending' || status.status === 'sending' ? 'Confirmation scheduled—sending shortly.' : ''}</p> : null}
         {confirmingRemoval ? <div className={styles.removeConnectionPrompt} role="group" aria-label="Confirm removing WhatsApp number">
           <p>Remove this number and cancel its pending WhatsApp reminders?</p>
-          <div className={styles.connectionActions}><button className={styles.secondaryButton} type="button" disabled={saving} onClick={() => setConfirmingRemoval(false)}>Keep number</button><button className={styles.disconnectButton} type="button" disabled={saving} onClick={() => void removeNumber()}>{saving ? 'Removing…' : 'Remove number'}</button></div>
-        </div> : <div className={styles.connectionActions}>
-          <button className={styles.connectButton} type="button" disabled={saving} onClick={() => void connect(settings.whatsappNumber || '')}>{saving ? 'Scheduling…' : 'Resend confirmation'}</button>
-          <button className={styles.secondaryButton} type="button" disabled={saving} onClick={() => { setNumber(settings.whatsappNumber || ''); setEditing(true); }}>Manage number</button>
-          <button className={styles.disconnectButton} type="button" disabled={saving} onClick={() => setConfirmingRemoval(true)}>Remove number</button>
+          <div className={`${shared.connectionActions} ${styles.connectionActions}`}><button className={shared.secondaryButton} type="button" disabled={saving} onClick={() => setConfirmingRemoval(false)}>Keep number</button><button className={shared.disconnectButton} type="button" disabled={saving} onClick={() => void removeNumber()}>{saving ? 'Removing…' : 'Remove number'}</button></div>
+        </div> : <div className={`${shared.connectionActions} ${styles.connectionActions}`}>
+          <button className={`${shared.connectButton} ${styles.connectButton}`} type="button" disabled={saving} onClick={() => void connect(settings.whatsappNumber || '')}>{saving ? 'Scheduling…' : 'Resend confirmation'}</button>
+          <button className={shared.secondaryButton} type="button" disabled={saving} onClick={() => { setNumber(settings.whatsappNumber || ''); setEditing(true); }}>Manage number</button>
+          <button className={shared.disconnectButton} type="button" disabled={saving} onClick={() => setConfirmingRemoval(true)}>Remove number</button>
         </div>}
       </> : <>
         <p>Enter a number with its country code. A WhatsApp template confirmation will be sent 10 seconds after you confirm.</p>
         <label className={styles.phoneField}><span>WhatsApp number</span><input inputMode="tel" autoComplete="tel" placeholder="+92 300 1234567" value={number} onChange={(event) => setNumber(event.target.value)} /></label>
         {!settings?.whatsappConfigured ? <p className={styles.connectionStatus}>WhatsApp delivery is not configured on this server.</p> : null}
         <p className={styles.testModeNote}>In Meta test mode, this number must also be added to the app’s allowed recipient list.</p>
-        <div className={styles.connectionActions}>{editing ? <button className={styles.secondaryButton} type="button" onClick={() => { setEditing(false); setNumber(''); }}>Cancel</button> : null}<button className={styles.connectButton} type="button" disabled={saving || !number.trim() || !settings?.whatsappConfigured} onClick={() => void connect()}>{saving ? 'Confirming…' : 'Confirm number'}</button></div>
+        <div className={`${shared.connectionActions} ${styles.connectionActions}`}>{editing ? <button className={shared.secondaryButton} type="button" onClick={() => { setEditing(false); setNumber(''); }}>Cancel</button> : null}<button className={`${shared.connectButton} ${styles.connectButton}`} type="button" disabled={saving || !number.trim() || !settings?.whatsappConfigured} onClick={() => void connect()}>{saving ? 'Confirming…' : 'Confirm number'}</button></div>
       </>}
     </article>
     </div>

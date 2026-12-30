@@ -5,6 +5,7 @@ All notable changes on the `Trying-structuring` branch.
 ## Unreleased — Structure
 
 - **Routes:** `server.ts` (746 lines) now only sets up and starts the app. The 35 routes moved unchanged into `routes/`, one file per area. The same-origin check is in `routes/same-origin.ts` and covers the same paths as before.
+- **Dashboard:** `dashboard-client.tsx` (867 lines) now only holds navigation and shared state. Each screen has its own component and stylesheet in `app/dashboard/` (`overview`, `subscriptions`, `review`, `reminders`, `connections`, `settings`). `shared.module.css` holds the styles that several screens use, and scan and review logic is in `use-review.ts`. Look and behaviour are unchanged.
 
 ## Unreleased — Database load fixes
 

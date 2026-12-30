@@ -1,0 +1,319 @@
+.connectButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 0;
+  border-radius: var(--button-radius);
+  background: var(--dash-forest);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--button-transition);
+}
+
+.connectButton:hover {
+  background: #0f332c;
+  transform: translateY(-1px);
+}
+
+.reviewBadge {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  margin-left: auto;
+  border-radius: 999px;
+  background: #c52f4a;
+  color: white;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.reminderOn, .reminderOff { min-height: 32px; padding: 0 13px; border-radius: 999px; font: inherit; font-size: 10px; cursor: pointer; }
+.reminderOn { border: 1px solid #f1efe9; background: #f9f8f4; color: var(--dash-forest); }
+.reminderOff { border: 1px solid var(--dash-border); background: #fff; color: #141714; }
+.reminderOn:disabled, .reminderOff:disabled { opacity: .55; cursor: wait; }
+.reminderOn:focus-visible, .reminderOff:focus-visible { outline: 2px solid #71cdb4; outline-offset: 2px; }
+
+.manualDialog {
+  width: min(480px, calc(100% - 32px));
+  max-height: calc(100svh - 40px);
+  overflow: auto;
+  padding: 28px;
+  border: 1px solid var(--dash-border);
+  border-radius: 20px;
+  background: #fff;
+  color: #151715;
+  box-shadow: 0 24px 90px #142e262b;
+}
+.manualDialog::backdrop { background: #102b2359; }
+.dialogHeader { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.dialogHeader h2 { margin: 0; font-size: 24px; letter-spacing: -0.035em; font-weight: 600; }
+.dialogClose { display: grid; place-items: center; width: 32px; height: 32px; padding: 4px; border: 0; background: transparent; color: var(--dash-muted); cursor: pointer; }
+.dialogClose svg { width: 23px; height: 23px; }
+.manualFields { display: grid; gap: 18px; padding: 0; margin: 0; border: 0; min-width: 0; }
+.manualFields label { display: grid; gap: 8px; font-size: 13px; }
+.manualFields small { color: var(--dash-muted); font-size: inherit; }
+.manualFields input, .manualFields select { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--dash-border); border-radius: 10px; background: #fbfbf8; color: #151715; font: inherit; font-size: 14px; }
+.manualFields input:focus, .manualFields select:focus, .dialogClose:focus-visible { outline: 2px solid #71cdb4; outline-offset: 2px; }
+.manualDialog button:disabled, .confirmButton:disabled { opacity: 0.55; cursor: wait; transform: none; }
+.deleteDialog { width: min(430px, calc(100% - 32px)); }
+.deleteDialog > p { margin: 0; color: #4a534d; font-size: 14px; line-height: 1.6; }
+.deleteDialog > p strong { color: #161916; }
+.deleteDialogIcon { display: grid; place-items: center; width: 48px; height: 48px; margin: -4px 0 18px; border-radius: 14px; background: #fdebed; color: #b62d37; }
+.deleteDialogIcon svg { width: 23px; height: 23px; }
+.dangerButton { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 18px; border: 1px solid #a92732; border-radius: 999px; background: #b62d37; color: #fff; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.dangerButton:hover { background: #9f2530; }
+.dangerButton:focus-visible { outline: 2px solid #e96b74; outline-offset: 2px; }
+
+.emptyState {
+  width: min(100%, 620px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 62px 48px;
+  border: 1px solid #e5e3de;
+  border-radius: 22px;
+  background: #fff;
+  text-align: center;
+}
+
+.emptyState h2 {
+  max-width: 500px;
+  margin: 0;
+  font-size: clamp(30px, 3vw, 42px);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.emptyDescription {
+  max-width: 46ch;
+  margin: 18px 0 0;
+  color: var(--dash-muted);
+  font-size: 14px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.connectButton {
+  min-height: 44px;
+  margin-top: 26px;
+  padding: 0 20px;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.connectButton svg {
+  width: 17px;
+  height: 17px;
+}
+
+.remindersHeading { margin-bottom: 26px; }
+.remindersHeading h2 {
+  margin: 0;
+  font-size: clamp(36px, 3.4vw, 48px);
+  font-weight: 600;
+  letter-spacing: -.05em;
+  line-height: 1.06;
+}
+.remindersHeading > p:last-child {
+  margin: 12px 0 0;
+  color: #29312c;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.toggleOn,
+.toggleOff {
+  position: relative;
+  width: 40px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #dedde1;
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+.toggleOn { background: var(--dash-forest); }
+.toggleOn span,
+.toggleOff span {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 160ms ease;
+}
+.toggleOn span { transform: translateX(16px); }
+.toggleOn:disabled,
+.toggleOff:disabled { opacity: .48; cursor: not-allowed; }
+.connectionActions { width: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
+.connectionActions .connectButton,
+.connectionActions .secondaryButton,
+.connectionActions .disconnectButton { flex: 0 0 auto; width: auto; height: 40px; min-height: 40px; margin-top: 0; padding: 0 12px; border-radius: var(--button-radius); font-size: 11px; white-space: nowrap; }
+.connectionActions button:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+.disconnectButton { border: 1px solid #9f3039; background: transparent; color: #79212a; font: inherit; font-weight: 600; cursor: pointer; }
+.disconnectButton:hover { border-color: #79212a; background: #ffffff73; }
+
+.toggleOn:focus-visible,
+.toggleOff:focus-visible { outline: 2px solid #4fbea0; outline-offset: 2px; }
+
+.sectionLabel {
+  margin: 0 0 9px;
+  color: var(--dash-forest);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.scanWarning {
+  padding: 12px 16px;
+  border: 1px solid #e8d59a;
+  border-radius: 12px;
+  background: #fff9e8;
+  color: #65501a;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.serviceMark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: #c8b7fa;
+  color: #2d2055;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.reviewActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.secondaryButton,
+.confirmButton {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 18px;
+  border-radius: var(--button-radius);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--button-transition);
+}
+
+.secondaryButton {
+  border: 1px solid var(--dash-border);
+  background: #fff;
+  color: var(--dash-forest);
+}
+
+.confirmButton {
+  border: 1px solid var(--dash-forest);
+  background: var(--dash-forest);
+  color: #fff;
+}
+
+.secondaryButton svg,
+.confirmButton svg {
+  width: 16px;
+  height: 16px;
+}
+
+.secondaryButton:hover {
+  border-color: #9aa69f;
+  background: #f8faf7;
+}
+
+.confirmButton:hover {
+  background: #0f332c;
+  transform: translateY(-1px);
+}
+
+.noResults {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 54px 28px;
+  border: 1px solid var(--dash-border);
+  border-radius: 18px;
+  background: #fff;
+  text-align: center;
+}
+
+.noResults svg {
+  width: 30px;
+  height: 30px;
+  color: var(--dash-forest);
+}
+
+.noResults h3 {
+  margin: 18px 0 0;
+  font-size: 18px;
+}
+
+.noResults p {
+  margin: 8px 0 0;
+  color: var(--dash-muted);
+  font-size: 13px;
+}
+
+.connectButton:focus-visible {
+  outline: 2px solid #7af0cc;
+  outline-offset: 2px;
+}
+
+.secondaryButton:focus-visible,
+.confirmButton:focus-visible {
+  outline: 2px solid #7af0cc;
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .manualDialog { padding: 22px; }
+
+  .emptyState {
+    padding: 46px 24px;
+  }
+
+  .emptyState h2 {
+    font-size: 32px;
+  }
+
+  .reviewActions {
+    flex-direction: column-reverse;
+  }
+
+  .secondaryButton,
+  .confirmButton {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .connectButton {
+    transition: none;
+  }
+
+  .secondaryButton,
+.confirmButton {
+    transition: none;
+  }
+}

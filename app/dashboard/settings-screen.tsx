@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRightUpIcon, BellIcon, CloseCircleIcon, DocumentTextIcon, EyeIcon, Logout2Icon, PenNewSquareIcon, ScaleIcon, ShieldCheckIcon, TrashBinMinimalisticIcon, UserCircleIcon } from '@solar-icons/react/linear';
-import styles from './dashboard.module.css';
+import shared from './shared.module.css';
+import styles from './settings.module.css';
 import { gmailHealth, useGmailConnections } from './gmail-status';
 
 type Profile = { name: string; email: string; avatar?: string };
@@ -13,11 +14,11 @@ function ConfirmationDialog({ action, busy, onClose, onConfirm }: { action: Conf
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); return () => ref.current?.close(); }, []);
   const account = action === 'account';
-  return <dialog ref={ref} className={`${styles.manualDialog} ${styles.deleteDialog}`} onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
-    <div className={styles.dialogHeader}><h2>{account ? 'Delete your account?' : 'Delete all subscriptions?'}</h2><button className={styles.dialogClose} type="button" disabled={busy} aria-label="Close confirmation" onClick={onClose}><CloseCircleIcon aria-hidden="true" /></button></div>
-    <div className={styles.deleteDialogIcon} aria-hidden="true"><TrashBinMinimalisticIcon /></div>
+  return <dialog ref={ref} className={`${shared.manualDialog} ${shared.deleteDialog}`} onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
+    <div className={shared.dialogHeader}><h2>{account ? 'Delete your account?' : 'Delete all subscriptions?'}</h2><button className={shared.dialogClose} type="button" disabled={busy} aria-label="Close confirmation" onClick={onClose}><CloseCircleIcon aria-hidden="true" /></button></div>
+    <div className={shared.deleteDialogIcon} aria-hidden="true"><TrashBinMinimalisticIcon /></div>
     <p>{account ? 'This permanently removes your profile, subscriptions, Gmail connections, review items, and reminder history.' : 'Every saved subscription and its scheduled reminders will be permanently removed. Your account and connections will remain.'}</p>
-    <div className={styles.reviewActions}><button className={styles.secondaryButton} type="button" disabled={busy} onClick={onClose}>Cancel</button><button className={styles.dangerButton} type="button" disabled={busy} onClick={onConfirm}>{busy ? 'Deleting…' : account ? 'Delete account' : 'Delete subscriptions'}</button></div>
+    <div className={shared.reviewActions}><button className={`${shared.secondaryButton} ${styles.secondaryButton}`} type="button" disabled={busy} onClick={onClose}>Cancel</button><button className={shared.dangerButton} type="button" disabled={busy} onClick={onConfirm}>{busy ? 'Deleting…' : account ? 'Delete account' : 'Delete subscriptions'}</button></div>
   </dialog>;
 }
 
@@ -109,30 +110,30 @@ export default function SettingsScreen({ user, onProfileChange, onSubscriptionsC
     } catch (cause) { onNotify(cause instanceof Error ? cause.message : 'Unable to prepare that image.', true); }
   };
   return <section className={styles.settingsPage} aria-labelledby="settings-title">
-    <div className={styles.remindersHeading}><p className={styles.sectionLabel}>Settings</p><h2 id="settings-title">Your account, your control.</h2></div>
+    <div className={shared.remindersHeading}><p className={shared.sectionLabel}>Settings</p><h2 id="settings-title">Your account, your control.</h2></div>
     <div className={styles.settingsGrid}>
       <section className={styles.settingsCard} aria-labelledby="profile-settings-title">
         <div className={styles.settingsCardHeading}><span><UserCircleIcon aria-hidden="true" /></span><div><h3 id="profile-settings-title">Profile</h3><p>Shown inside your SubTrack workspace.</p></div></div>
         <form className={styles.settingsForm} onSubmit={(event) => { event.preventDefault(); void update('profile', '/api/settings/profile', { name: nameDraft, avatar: avatarDraft }, 'Profile updated.'); }}>
           <div className={styles.profilePhotoControl}>
             <div className={styles.profilePreview}>{avatarDraft ? <img src={avatarDraft} alt="Selected profile" /> : <span>{(data?.profile.name || user.name).slice(0, 1).toUpperCase()}</span>}</div>
-            <button className={styles.secondaryButton} type="button" disabled={Boolean(busy)} onClick={() => photoInput.current?.click()}>Change profile photo</button>
-            <input ref={photoInput} className={styles.srOnly} type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void choosePhoto(event.target.files?.[0])} />
+            <button className={`${shared.secondaryButton} ${styles.secondaryButton}`} type="button" disabled={Boolean(busy)} onClick={() => photoInput.current?.click()}>Change profile photo</button>
+            <input ref={photoInput} className={shared.srOnly} type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void choosePhoto(event.target.files?.[0])} />
           </div>
           <label><span>Display name</span><input name="name" required maxLength={80} value={nameDraft} onChange={(event) => setNameDraft(event.target.value)} /></label>
           <div className={styles.profileIdentity}><span>Signed in with</span><strong>{data?.profile.email || user.email}</strong></div>
-          <button className={styles.confirmButton} type="submit" disabled={!data || Boolean(busy)}><PenNewSquareIcon aria-hidden="true" />{busy === 'profile' ? 'Saving…' : 'Save profile'}</button>
+          <button className={`${shared.confirmButton} ${styles.confirmButton}`} type="submit" disabled={!data || Boolean(busy)}><PenNewSquareIcon aria-hidden="true" />{busy === 'profile' ? 'Saving…' : 'Save profile'}</button>
         </form>
       </section>
 
       <section className={styles.settingsCard} aria-labelledby="notification-settings-title">
         <div className={styles.settingsCardHeading}><span><BellIcon aria-hidden="true" /></span><div><h3 id="notification-settings-title">Notifications</h3><p>Control WhatsApp renewal reminders together.</p></div></div>
-        <div className={styles.settingRow}><div><strong>All renewal reminders</strong><small>{data ? `${data.remindersOn} of ${data.subscriptions} enabled` : 'Loading…'}</small></div><button className={remindersEnabled ? styles.toggleOn : styles.toggleOff} role="switch" aria-checked={remindersEnabled} disabled={!data || Boolean(busy)} onClick={() => void update('reminders', '/api/settings/reminders', { enabled: !remindersEnabled }, remindersEnabled ? 'All reminders turned off.' : 'All reminders turned on.')}><span /></button></div>
+        <div className={styles.settingRow}><div><strong>All renewal reminders</strong><small>{data ? `${data.remindersOn} of ${data.subscriptions} enabled` : 'Loading…'}</small></div><button className={remindersEnabled ? shared.toggleOn : shared.toggleOff} role="switch" aria-checked={remindersEnabled} disabled={!data || Boolean(busy)} onClick={() => void update('reminders', '/api/settings/reminders', { enabled: !remindersEnabled }, remindersEnabled ? 'All reminders turned off.' : 'All reminders turned on.')}><span /></button></div>
       </section>
 
       <section className={styles.settingsCard} aria-labelledby="monitoring-settings-title">
         <div className={styles.settingsCardHeading}><span><EyeIcon aria-hidden="true" /></span><div><h3 id="monitoring-settings-title">Live monitoring</h3><p>Pause or continue checking connected Gmail inboxes.</p></div></div>
-        <div className={styles.settingRow}><div><strong>{monitoringTitle}</strong><small>{data ? `${data.gmailConnections} Gmail ${data.gmailConnections === 1 ? 'connection' : 'connections'}` : 'Loading…'}{needReconnect ? <> · {needReconnect} {needReconnect === 1 ? 'needs' : 'need'} a new sign-in. <a href="/auth/google/connect">Reconnect Gmail</a></> : null}</small></div><button className={styles.secondaryButton} type="button" disabled={!data || Boolean(busy)} onClick={() => void update('monitoring', '/api/settings/monitoring', { paused: !data?.monitoringPaused }, data?.monitoringPaused ? 'Live monitoring continued.' : 'Live monitoring paused.')}>{busy === 'monitoring' ? 'Saving…' : data?.monitoringPaused ? 'Continue' : 'Pause'}</button></div>
+        <div className={styles.settingRow}><div><strong>{monitoringTitle}</strong><small>{data ? `${data.gmailConnections} Gmail ${data.gmailConnections === 1 ? 'connection' : 'connections'}` : 'Loading…'}{needReconnect ? <> · {needReconnect} {needReconnect === 1 ? 'needs' : 'need'} a new sign-in. <a href="/auth/google/connect">Reconnect Gmail</a></> : null}</small></div><button className={`${shared.secondaryButton} ${styles.secondaryButton}`} type="button" disabled={!data || Boolean(busy)} onClick={() => void update('monitoring', '/api/settings/monitoring', { paused: !data?.monitoringPaused }, data?.monitoringPaused ? 'Live monitoring continued.' : 'Live monitoring paused.')}>{busy === 'monitoring' ? 'Saving…' : data?.monitoringPaused ? 'Continue' : 'Pause'}</button></div>
       </section>
 
       <section className={styles.settingsCard} aria-labelledby="legal-settings-title">

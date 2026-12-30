@@ -4,7 +4,8 @@ import type { SavedSubscription } from '../../Workers/subscription-store';
 import { attentionText, formatUsd, initialsFor, parseSavedAmount, projectedAnnualUsd } from './insights';
 import type { Screen } from './types';
 import type { useUsdRates } from './use-usd-rates';
-import styles from './dashboard.module.css';
+import shared from './shared.module.css';
+import styles from './overview.module.css';
 
 /** Spending totals, upcoming renewals and reminder coverage. */
 export default function OverviewScreen({ saved, rates, reviewCount, renewalWindow, setRenewalWindow, reminderSaving, toggleReminder, setScreen, selectScreen }: {
@@ -54,7 +55,7 @@ export default function OverviewScreen({ saved, rates, reviewCount, renewalWindo
             <p><strong>{annualTotalText}</strong><span> yearly projected</span></p>
           </div>
           <p>{attentionText({ toReview: reviewCount, withoutReminder: missingReminders, uncountedCosts: saved.length - pricedSubscriptions.length })}</p>
-          {!saved.length ? <button className={styles.connectButton} type="button" onClick={() => setScreen('Connections')}><LinkRoundIcon aria-hidden="true" />Open connections</button> : null}
+          {!saved.length ? <button className={`${shared.connectButton} ${styles.connectButton}`} type="button" onClick={() => setScreen('Connections')}><LinkRoundIcon aria-hidden="true" />Open connections</button> : null}
         </div>
         <Image className={styles.spendingGraphic} src="/overview-curve.png" alt="" width={231} height={83} />
       </div>
@@ -84,7 +85,7 @@ export default function OverviewScreen({ saved, rates, reviewCount, renewalWindo
               <time className={styles.upcomingDate} dateTime={item.renewalOrEndDate}><span>{new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' }).format(renewal).toUpperCase()}</span><strong>{renewal.getUTCDate()}</strong></time>
               <div className={styles.upcomingSubscription}><span className={styles.upcomingMark} aria-hidden="true">{initialsFor(item.serviceName).slice(0, 1)}</span><span><strong>{item.serviceName}</strong><small>{item.tag === 'trial' ? `Trial → ${frequency.toLowerCase()}` : frequency}</small></span></div>
               <div className={styles.upcomingAmount}><strong>{item.amount || '—'}</strong><small>{countdown}</small></div>
-              <button disabled={reminderSaving === item.id || !item.renewalOrEndDate} className={item.reminderEnabled ? styles.reminderOn : styles.reminderOff} type="button" onClick={() => void toggleReminder(item)}>{reminderSaving === item.id ? 'Saving…' : item.reminderEnabled ? 'Reminder on' : 'Set reminder'}</button>
+              <button disabled={reminderSaving === item.id || !item.renewalOrEndDate} className={item.reminderEnabled ? `${shared.reminderOn} ${styles.reminderOn}` : `${shared.reminderOff} ${styles.reminderOff}`} type="button" onClick={() => void toggleReminder(item)}>{reminderSaving === item.id ? 'Saving…' : item.reminderEnabled ? 'Reminder on' : 'Set reminder'}</button>
             </article>;
           })}
         </div> : <p className={styles.upcomingEmpty}>No renewals in the next {renewalWindow} days.</p>}

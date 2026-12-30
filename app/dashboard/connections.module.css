@@ -1,0 +1,47 @@
+.connectionsPage {
+  width: min(100%, 1062px);
+  align-self: start;
+}
+
+.connectionsPage { width: min(100%, 1062px); }
+.connectionCards { display: grid; grid-template-columns: repeat(2, minmax(0, 440px)); gap: 18px; align-items: start; }
+.gmailCard,
+.whatsappCard {
+  width: min(100%, 440px);
+  min-height: 305px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 24px 22px;
+  border-radius: 18px;
+  background: #25d366;
+  color: #062b17;
+}
+.gmailCard { border: 1px solid var(--dash-border); background: #fff; color: #111411; }
+.gmailIcon { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 24px; border: 1px solid var(--dash-border); border-radius: 50%; background: #fff; }
+.gmailIcon img { width: 25px; height: 25px; }
+.whatsappIcon { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 24px; border-radius: 50%; background: #fff; color: #25d366; }
+.whatsappIcon svg { width: 23px; height: 23px; }
+.gmailCard h3,
+.whatsappCard h3 { margin: 0; font-size: 22px; letter-spacing: -.025em; }
+.gmailCard > p,
+.whatsappCard > p { margin: 9px 0 0; font-size: 12px; line-height: 1.45; }
+.gmailAccounts { width: 100%; display: grid; gap: 8px; margin-top: 20px; }
+.gmailAccount { display: grid; gap: 3px; padding: 11px 12px; border: 1px solid var(--dash-border); border-radius: 11px; background: #fafaf8; }
+.gmailAccount strong { overflow: hidden; font-size: 13px; text-overflow: ellipsis; }
+.gmailAccount span { color: var(--dash-muted); font-size: 11px; }
+.gmailCard > .connectButton { min-height: 40px; margin-top: 21px; padding: 0 15px; font-size: 12px; }
+.whatsappCard .connectedNumber { margin-top: 8px; font-size: 13px; }
+.whatsappCard > .connectButton { min-height: 40px; margin-top: 21px; padding: 0 15px; font-size: 12px; }
+.whatsappCard .connectionStatus { color: #063b20; font-weight: 600; }
+.whatsappCard .testModeNote { max-width: 42ch; color: #0b4728; font-size: 11px; }
+.phoneField { width: 100%; display: grid; gap: 8px; margin-top: 20px; font-size: 12px; }
+.phoneField input { width: 100%; min-height: 44px; padding: 0 13px; border: 1px solid #159846; border-radius: 10px; background: #fff; color: #151715; font: inherit; font-size: 14px; outline: 0; }
+.phoneField input:focus { border-color: var(--dash-forest); box-shadow: 0 0 0 2px #173f3733; }
+.removeConnectionPrompt { width: 100%; margin-top: 18px; padding: 13px; border: 1px solid #159846; border-radius: 12px; background: #ffffff59; }
+.removeConnectionPrompt > p { margin: 0; font-size: 12px; line-height: 1.45; }
+.removeConnectionPrompt .connectionActions { margin-top: 12px; }
+
+@media (max-width: 900px) {
+  .connectionCards { grid-template-columns: 1fr; }
+}

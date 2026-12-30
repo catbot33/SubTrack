@@ -4,7 +4,8 @@ import type { SavedSubscription } from '../../Workers/subscription-store';
 import { billingCycles, isComplete, lastSeenIfOld } from './insights';
 import type { JobResponse, Screen, Subscription } from './types';
 import type { Review } from './use-review';
-import styles from './dashboard.module.css';
+import shared from './shared.module.css';
+import styles from './review.module.css';
 
 /** The scan, its findings and what happened after confirming them. Also shown on the Overview while nothing is saved. */
 export function ReviewScreen({ review, saved, setScreen }: { review: Review; saved: SavedSubscription[]; setScreen: (screen: Screen) => void }) {
@@ -66,7 +67,7 @@ export function ReviewScreen({ review, saved, setScreen }: { review: Review; sav
         {isScanning ? <div className={styles.liveProgress}>{scanProgress}</div> : null}
         <div className={styles.reviewHeader}>
           <div>
-            <p className={styles.sectionLabel}>{isScanning ? 'Found so far' : webhookReview ? 'New Gmail finding' : job?.stage === 'cancelled' ? 'Scan cancelled' : incomplete ? 'Scan incomplete' : 'Scan complete'}</p>
+            <p className={shared.sectionLabel}>{isScanning ? 'Found so far' : webhookReview ? 'New Gmail finding' : job?.stage === 'cancelled' ? 'Scan cancelled' : incomplete ? 'Scan incomplete' : 'Scan complete'}</p>
             <h2 id="review-title">{isScanning ? 'Subscriptions found' : webhookReview ? 'Review new subscriptions' : 'Review your subscriptions'}</h2>
             <p>{isScanning ? 'Results appear as emails are reviewed. You can edit them once the scan stops.' : webhookReview ? 'New Updates emails were checked by AI. Confirm the subscriptions you want saved, or dismiss them.' : 'Review the details found in your emails. Projected dates use the trial length or billing cycle. You can edit any field.'}</p>
           </div>
@@ -74,7 +75,7 @@ export function ReviewScreen({ review, saved, setScreen }: { review: Review; sav
         </div>
 
         {incomplete ? (
-          <p className={styles.scanWarning} role="status">
+          <p className={shared.scanWarning} role="status">
             {job?.stage === 'cancelled' ? 'The scan was cancelled. ' : error ? error + ' ' : (job?.skippedEmails ?? 0) + ' emails couldn’t be reviewed. '}
             {subscriptions.length ? 'Your findings are still shown below.' : 'No subscriptions were identified in the emails reviewed.'}
             {!isScanning && canConfirm && subscriptions.length ? ' You can edit and confirm these now.' : ''}
@@ -86,7 +87,7 @@ export function ReviewScreen({ review, saved, setScreen }: { review: Review; sav
             {subscriptions.map((subscription, index) => (
               <article className={styles.subscriptionCard} key={subscription.emailId}>
                 <div className={styles.subscriptionIdentity}>
-                  <span className={styles.serviceMark} aria-hidden="true">{subscription.serviceName.slice(0, 1).toUpperCase()}</span>
+                  <span className={shared.serviceMark} aria-hidden="true">{subscription.serviceName.slice(0, 1).toUpperCase()}</span>
                   <label>
                     <span>Merchant</span>
                     <input disabled={isScanning || confirming} placeholder="Not found in email" value={subscription.serviceName === 'Not found' ? '' : subscription.serviceName} onChange={(event) => updateSubscription(index, 'serviceName', event.target.value)} />
@@ -137,17 +138,17 @@ export function ReviewScreen({ review, saved, setScreen }: { review: Review; sav
             ))}
           </div>
         ) : (
-          <div className={styles.noResults}>
+          <div className={shared.noResults}>
             <LetterIcon aria-hidden="true" />
             <h3>{incomplete ? 'No subscriptions found in the reviewed emails' : 'No active subscriptions found'}</h3>
             <p>You can scan again later or add a subscription manually.</p>
           </div>
         )}
 
-        {!isScanning ? <div className={styles.reviewActions}>
-          {!canConfirm && job?.jobId ? <button className={styles.secondaryButton} type="button" onClick={() => { setError(''); setView('scanning'); }}>Resume status updates</button> : null}
-          <button disabled={confirming} className={styles.secondaryButton} type="button" onClick={() => void startScan()}><RestartIcon aria-hidden="true" /><span>Scan again</span></button>
-          {subscriptions.length && canConfirm ? <button disabled={confirming} className={styles.confirmButton} type="button" onClick={() => void confirmSubscriptions()}><CheckCircleIcon aria-hidden="true" /><span>{confirming ? 'Saving…' : completeCount && completeCount < subscriptions.length ? `Confirm ${completeCount} of ${subscriptions.length}` : 'Confirm subscriptions'}</span></button> : null}
+        {!isScanning ? <div className={shared.reviewActions}>
+          {!canConfirm && job?.jobId ? <button className={shared.secondaryButton} type="button" onClick={() => { setError(''); setView('scanning'); }}>Resume status updates</button> : null}
+          <button disabled={confirming} className={shared.secondaryButton} type="button" onClick={() => void startScan()}><RestartIcon aria-hidden="true" /><span>Scan again</span></button>
+          {subscriptions.length && canConfirm ? <button disabled={confirming} className={shared.confirmButton} type="button" onClick={() => void confirmSubscriptions()}><CheckCircleIcon aria-hidden="true" /><span>{confirming ? 'Saving…' : completeCount && completeCount < subscriptions.length ? `Confirm ${completeCount} of ${subscriptions.length}` : 'Confirm subscriptions'}</span></button> : null}
         </div> : null}
       </section>
     );
@@ -155,34 +156,34 @@ export function ReviewScreen({ review, saved, setScreen }: { review: Review; sav
 
   if (view === 'confirmed') {
     return (
-      <section className={styles.emptyState} aria-labelledby="confirmed-title">
+      <section className={shared.emptyState} aria-labelledby="confirmed-title">
         <div className={styles.successIcon} aria-hidden="true"><CheckCircleIcon /></div>
         <h2 id="confirmed-title">Subscriptions confirmed</h2>
-        <p className={styles.emptyDescription}>{savedCount} {savedCount === 1 ? 'subscription is' : 'subscriptions are'} ready in SubTrack.</p>
-        <button className={styles.connectButton} type="button" onClick={() => setScreen('Subscriptions')}>View subscriptions</button>
+        <p className={shared.emptyDescription}>{savedCount} {savedCount === 1 ? 'subscription is' : 'subscriptions are'} ready in SubTrack.</p>
+        <button className={shared.connectButton} type="button" onClick={() => setScreen('Subscriptions')}>View subscriptions</button>
       </section>
     );
   }
 
   if (view === 'error') {
     return (
-      <section className={styles.emptyState} aria-labelledby="error-title">
+      <section className={shared.emptyState} aria-labelledby="error-title">
         <div className={styles.errorIcon} aria-hidden="true"><DangerCircleIcon /></div>
         <h2 id="error-title">{job?.errorCode?.startsWith('AI_') ? 'Email analysis paused' : job?.errorCode === 'GMAIL_RECONNECT' ? 'Reconnect Gmail' : 'Email scan paused'}</h2>
-        <p className={styles.emptyDescription}>{error || 'Check your connection and try again.'}</p>
+        <p className={shared.emptyDescription}>{error || 'Check your connection and try again.'}</p>
         {job?.reconnectUrl
-          ? <a className={styles.connectButton} href={job.reconnectUrl}>Reconnect Gmail</a>
-          : <button className={styles.connectButton} type="button" onClick={() => void startScan()}><RestartIcon aria-hidden="true" /><span>Retry scan</span></button>}
+          ? <a className={shared.connectButton} href={job.reconnectUrl}>Reconnect Gmail</a>
+          : <button className={shared.connectButton} type="button" onClick={() => void startScan()}><RestartIcon aria-hidden="true" /><span>Retry scan</span></button>}
       </section>
     );
   }
 
   return (
-    <section className={styles.emptyState} aria-labelledby="empty-state-title">
+    <section className={shared.emptyState} aria-labelledby="empty-state-title">
       <div className={styles.mailIcon} aria-hidden="true"><LetterIcon /></div>
       <h2 id="empty-state-title">No subscriptions yet</h2>
-      <p className={styles.emptyDescription}>Connect an inbox from Connections to extract subscriptions, or add one manually.</p>
-      <button className={styles.connectButton} type="button" onClick={() => setScreen('Connections')}><LinkRoundIcon aria-hidden="true" /><span>Open connections</span></button>
+      <p className={shared.emptyDescription}>Connect an inbox from Connections to extract subscriptions, or add one manually.</p>
+      <button className={shared.connectButton} type="button" onClick={() => setScreen('Connections')}><LinkRoundIcon aria-hidden="true" /><span>Open connections</span></button>
     </section>
   );
 }
@@ -192,9 +193,9 @@ export function CancellationNotices({ review }: { review: Review }) {
   const { openCancellations, cancellationSaving, answerCancellation } = review;
   return openCancellations.map(({ finding, target }) => <section className={styles.cancellationNotice} key={finding.candidateId} aria-label={`${target.serviceName} may be cancelled`}>
     <div><strong>{target.serviceName} looks cancelled</strong><p>A cancellation email arrived on {new Intl.DateTimeFormat('en', { month: 'long', day: 'numeric' }).format(new Date(finding.timestamp))}: “{finding.subject}”. Remove it from SubTrack?</p></div>
-    <div className={styles.connectionActions}>
-      <button className={styles.secondaryButton} type="button" disabled={Boolean(cancellationSaving)} onClick={() => void answerCancellation(finding, target, false)}>Keep it</button>
-      <button className={styles.disconnectButton} type="button" disabled={Boolean(cancellationSaving)} onClick={() => void answerCancellation(finding, target, true)}>{cancellationSaving === finding.candidateId ? 'Saving…' : 'Remove it'}</button>
+    <div className={shared.connectionActions}>
+      <button className={shared.secondaryButton} type="button" disabled={Boolean(cancellationSaving)} onClick={() => void answerCancellation(finding, target, false)}>Keep it</button>
+      <button className={shared.disconnectButton} type="button" disabled={Boolean(cancellationSaving)} onClick={() => void answerCancellation(finding, target, true)}>{cancellationSaving === finding.candidateId ? 'Saving…' : 'Remove it'}</button>
     </div>
   </section>);
 }

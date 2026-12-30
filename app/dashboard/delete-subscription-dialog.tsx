@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CloseCircleIcon, TrashBinMinimalisticIcon } from '@solar-icons/react/linear';
 import type { SavedSubscription } from '../../Workers/subscription-store';
-import styles from './dashboard.module.css';
+import styles from './shared.module.css';
 
 export default function DeleteSubscriptionDialog({ subscription, onClose, onDeleted }: {
   subscription: SavedSubscription;

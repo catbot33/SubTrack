@@ -1,0 +1,338 @@
+.mailIcon {
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 74px;
+  margin-bottom: 26px;
+  border-radius: 22px;
+  background: #7af0cc;
+  color: #153f37;
+}
+
+.mailIcon svg {
+  width: 34px;
+  height: 34px;
+}
+
+.scanState {
+  width: min(100%, 660px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 58px 50px;
+  border: 1px solid #e5e3de;
+  border-radius: 22px;
+  background: #fff;
+  text-align: center;
+}
+
+.scanIcon,
+.successIcon,
+.errorIcon {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 20px;
+  background: #7af0cc;
+  color: var(--dash-forest);
+}
+
+.scanIcon svg,
+.successIcon svg,
+.errorIcon svg {
+  width: 29px;
+  height: 29px;
+}
+
+.scanIcon svg {
+  animation: scan-spin 1.8s linear infinite;
+}
+
+.errorIcon {
+  background: #ffd5e3;
+  color: #7b2946;
+}
+
+.progressValue {
+  margin: 27px 0 5px;
+  color: var(--dash-forest);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.scanState h2,
+.reviewState h2 {
+  margin: 0;
+  font-size: clamp(28px, 3vw, 38px);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.scanDetail {
+  margin: 15px 0 0;
+  color: var(--dash-muted);
+  font-size: 14px;
+}
+
+.progressTrack {
+  width: min(100%, 470px);
+  height: 9px;
+  margin-top: 28px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e9eee9;
+}
+
+.progressTrack span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--dash-forest);
+  transition: width 350ms ease;
+}
+
+.currentTask {
+  max-width: 52ch;
+  margin: 17px 0 0;
+  color: #8a918c;
+  font-size: 11px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.cancelScanButton {
+  min-height: 40px;
+  margin-top: 20px;
+  padding: 0 18px;
+  border: 1px solid #e3c5cd;
+  border-radius: var(--button-radius);
+  background: #fff;
+  color: #8b4058;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cancelScanButton:hover {
+  border-color: #c9899a;
+  background: #fff8fa;
+}
+
+.cancelScanButton:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+
+.reviewState {
+  width: min(100%, 1080px);
+  align-self: start;
+}
+
+.reviewHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 25px;
+}
+
+.liveProgress {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 28px;
+}
+
+.subscriptionCard input:disabled,
+.subscriptionCard select:disabled {
+  opacity: 1;
+  -webkit-text-fill-color: #151715;
+}
+
+.removeButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.reviewHeader > div > p:last-child {
+  margin: 10px 0 0;
+  color: var(--dash-muted);
+  font-size: 14px;
+}
+
+.resultCount {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: #d7faef;
+  color: var(--dash-forest);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.subscriptionList {
+  display: grid;
+  gap: 10px;
+}
+
+.subscriptionCard {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.35fr) minmax(110px, 0.7fr) minmax(125px, 0.8fr) minmax(135px, 0.9fr) 38px;
+  align-items: end;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--dash-border);
+  border-radius: 15px;
+  background: #fff;
+}
+
+.subscriptionIdentity {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: end;
+  gap: 11px;
+}
+
+.emailEvidence {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--dash-border);
+  padding-top: 12px;
+  min-width: 0;
+  color: var(--dash-muted);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.emailEvidence summary {
+  cursor: pointer;
+  color: var(--dash-forest);
+  font-weight: 600;
+}
+
+.emailEvidence summary:focus-visible {
+  outline: 2px solid #71cdb4;
+  outline-offset: 4px;
+}
+
+.emailEvidence dl {
+  display: grid;
+  gap: 10px;
+}
+
+.emailEvidence dt {
+  font-weight: 600;
+  color: var(--dash-forest);
+}
+
+.emailEvidence dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.sourceEmail {
+  color: var(--dash-forest);
+}
+
+.subscriptionCard label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.subscriptionCard label > span {
+  color: var(--dash-muted);
+  font-size: 9px;
+}
+
+.subscriptionCard input,
+.subscriptionCard select {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 0 11px;
+  border: 1px solid #dfdfda;
+  border-radius: 10px;
+  background: #fbfbf8;
+  color: #151715;
+  font: inherit;
+  font-size: 12px;
+}
+
+.subscriptionCard input:focus,
+.subscriptionCard select:focus {
+  border-color: #71cdb4;
+  outline: 2px solid rgba(122, 240, 204, 0.35);
+}
+
+.removeButton {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 42px;
+  border: 1px solid #eadfe2;
+  border-radius: 10px;
+  background: #fff8fa;
+  color: #8b4058;
+  cursor: pointer;
+}
+
+.reviewNote { grid-column: 1 / -1; margin: 0; color: #65501a; font-size: 12px; line-height: 1.5; }
+.subscriptionCard label.reviewNote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.subscriptionCard label.reviewNote > span { color: inherit; font-size: 12px; }
+.subscriptionCard label.reviewNote > select { width: auto; max-width: 100%; }
+.cancellationNotice { width: min(100%, 1080px); margin-bottom: 14px; padding: 16px; border: 1px solid #ead6dc; border-radius: 15px; background: #fff8fa; }
+.cancellationNotice strong { font-size: 14px; }
+.cancellationNotice p { margin: 6px 0 0; color: #4a534d; font-size: 13px; line-height: 1.5; }
+
+.removeButton svg {
+  width: 17px;
+  height: 17px;
+}
+
+@keyframes scan-spin {
+  to { transform: rotate(360deg); }
+}
+
+.removeButton:focus-visible,
+.cancelScanButton:focus-visible {
+  outline: 2px solid #7af0cc;
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .subscriptionCard {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+
+  .reviewHeader {
+    align-items: flex-start;
+  }
+
+  .subscriptionCard {
+    grid-template-columns: 1fr;
+  }
+
+  .removeButton {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .scanIcon svg {
+    animation: none;
+  }
+
+  .progressTrack span {
+    transition: none;
+  }
+}

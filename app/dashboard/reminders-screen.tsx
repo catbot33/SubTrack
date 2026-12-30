@@ -3,7 +3,8 @@ import { ClockCircleIcon, LinkRoundIcon } from '@solar-icons/react/linear';
 import type { SavedSubscription } from '../../Workers/subscription-store';
 import { getSettings } from './reminder-settings';
 import type { ReminderSettings } from './reminder-settings';
-import styles from './dashboard.module.css';
+import shared from './shared.module.css';
+import styles from './reminders.module.css';
 
 function initials(name: string) { return name.trim().slice(0, 1).toUpperCase() || 'S'; }
 function renewalLabel(value?: string) {
@@ -46,12 +47,12 @@ export default function RemindersScreen({
   };
 
   return <section className={styles.remindersPage} aria-labelledby="reminders-title">
-    <div className={styles.remindersHeading}>
-      <p className={styles.sectionLabel}>Reminder control</p>
+    <div className={shared.remindersHeading}>
+      <p className={shared.sectionLabel}>Reminder control</p>
       <h2 id="reminders-title">Stay ahead without the noise.</h2>
       <p>Choose which subscriptions deserve a heads-up<br />and how early you want it.</p>
     </div>
-    {error ? <p className={styles.scanWarning} role="alert">{error}</p> : null}
+    {error ? <p className={shared.scanWarning} role="alert">{error}</p> : null}
     {!settings?.whatsappNumber ? <button type="button" className={styles.connectionNotice} onClick={onOpenConnections}><LinkRoundIcon aria-hidden="true" /><span>Connect WhatsApp before enabling delivery.</span><strong>Connect number</strong></button> : null}
     <div className={styles.reminderMetrics}>
       <article className={styles.reminderEnabledMetric}><span>Enabled</span><strong>{enabled}</strong></article>
@@ -63,14 +64,14 @@ export default function RemindersScreen({
       <section className={styles.coverageCard} aria-labelledby="coverage-title">
         <div className={styles.cardHeading}><p>Subscriptions</p><h3 id="coverage-title">Reminder coverage</h3></div>
         {subscriptions.length ? <div className={styles.coverageList}>{subscriptions.map((item) => <div className={styles.coverageRow} key={item.id}>
-          <span className={styles.serviceMark} aria-hidden="true">{initials(item.serviceName)}</span>
+          <span className={`${shared.serviceMark} ${styles.serviceMark}`} aria-hidden="true">{initials(item.serviceName)}</span>
           <span className={styles.coverageIdentity}><strong>{item.serviceName}</strong><small>{renewalLabel(item.renewalOrEndDate)}</small></span>
           <button
             type="button"
             role="switch"
             aria-checked={item.reminderEnabled}
             aria-label={`${item.reminderEnabled ? 'Disable' : 'Enable'} reminders for ${item.serviceName}`}
-            className={item.reminderEnabled ? styles.toggleOn : styles.toggleOff}
+            className={item.reminderEnabled ? shared.toggleOn : shared.toggleOff}
             disabled={savingId === item.id || !item.renewalOrEndDate}
             onClick={() => void onToggle(item)}
           ><span /></button>
