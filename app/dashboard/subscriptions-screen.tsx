@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AddIcon, CardIcon, DownloadMinimalisticIcon, LinkRoundIcon, MagnifierIcon, MenuDotsIcon, PenNewSquareIcon, RestartIcon, TrashBinMinimalisticIcon } from '@solar-icons/react/linear';
-import type { SavedSubscription } from '../../Workers/subscription-store';
+import type { SavedSubscription } from '../../server/subscriptions/subscription-store';
 import { formatRenewal, initialsFor } from './insights';
 import type { Screen, View } from './types';
 import shared from './shared.module.css';

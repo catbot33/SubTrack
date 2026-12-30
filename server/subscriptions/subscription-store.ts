@@ -1,9 +1,9 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
-import prisma from './db.ts';
-import type { JWTPayload } from './Authentication-JWT.ts';
-import type { SubscriptionResult } from './extractor/types.ts';
+import prisma from '../db.ts';
+import type { JWTPayload } from '../auth/session.ts';
+import type { SubscriptionResult } from '../extraction/types.ts';
 import { findSavedMatch } from './merchant.ts';
-import { nextRenewalKey } from './reminder-utils.ts';
+import { nextRenewalKey } from '../reminders/reminder-utils.ts';
 
 const frequencies = ['weekly', 'monthly', 'quarterly', 'annually'] as const;
 export type SavedSubscription = {

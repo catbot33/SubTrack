@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import prisma from '../Workers/db.ts';
-import { authenticateJWT } from '../Workers/Authentication-JWT.ts';
-import { remindAboutSaved } from '../Workers/reminder-scheduler.ts';
-import { subscriptionStore, SubscriptionValidationError } from '../Workers/subscription-store.ts';
+import prisma from '../server/db.ts';
+import { authenticateJWT } from '../server/auth/session.ts';
+import { remindAboutSaved } from '../server/reminders/reminder-scheduler.ts';
+import { subscriptionStore, SubscriptionValidationError } from '../server/subscriptions/subscription-store.ts';
 
 /** Saved subscriptions. */
 const router = Router();

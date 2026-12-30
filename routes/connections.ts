@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
-import prisma from '../Workers/db.ts';
-import { authenticateJWT } from '../Workers/Authentication-JWT.ts';
-import { connectionStatus, enqueueGmailPush, webhookTokenIsValid } from '../Workers/gmail-watch.ts';
-import { runReminderCycle } from '../Workers/reminder-scheduler.ts';
-import { normalizeWhatsAppNumber, whatsappConfigured } from '../Workers/whatsapp-service.ts';
+import prisma from '../server/db.ts';
+import { authenticateJWT } from '../server/auth/session.ts';
+import { connectionStatus, enqueueGmailPush, webhookTokenIsValid } from '../server/gmail/gmail-watch.ts';
+import { runReminderCycle } from '../server/reminders/reminder-scheduler.ts';
+import { normalizeWhatsAppNumber, whatsappConfigured } from '../server/reminders/whatsapp-service.ts';
 
 /** WhatsApp and Gmail connections, and the notifications Google sends about new mail. */
 const router = Router();

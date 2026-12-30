@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
-import type { GmailTokens } from './extractor/types.ts';
+import type { GmailTokens } from '../extraction/types.ts';
 
 function getEncryptionKey(): Buffer {
   const secret = process.env.JWT_SECRET;

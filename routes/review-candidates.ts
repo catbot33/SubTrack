@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import prisma from '../Workers/db.ts';
-import { authenticateJWT } from '../Workers/Authentication-JWT.ts';
-import { openGmailTokens } from '../Workers/gmail-token.ts';
-import { connectionStatus, saveGmailConnection, serializeCandidate } from '../Workers/gmail-watch.ts';
-import { remindAboutSaved } from '../Workers/reminder-scheduler.ts';
-import { subscriptionStore } from '../Workers/subscription-store.ts';
-import type { ConfirmedFinding } from '../Workers/subscription-store.ts';
+import prisma from '../server/db.ts';
+import { authenticateJWT } from '../server/auth/session.ts';
+import { openGmailTokens } from '../server/gmail/gmail-token.ts';
+import { connectionStatus, saveGmailConnection, serializeCandidate } from '../server/gmail/gmail-watch.ts';
+import { remindAboutSaved } from '../server/reminders/reminder-scheduler.ts';
+import { subscriptionStore } from '../server/subscriptions/subscription-store.ts';
+import type { ConfirmedFinding } from '../server/subscriptions/subscription-store.ts';
 
 /** Findings from live Gmail monitoring that wait for the user. */
 const router = Router();

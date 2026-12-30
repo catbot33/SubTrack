@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 import { test } from 'node:test';
 import { confirmExtractionJob, dismissExtractionResult, getExtractionJob, latestExtractionJob, publicJob, startExtraction } from './extraction-jobs.ts';
-import { GmailService } from './gmail-service.ts';
+import { GmailService } from '../gmail/gmail-service.ts';
 import type { ScrapedEmail } from './types.ts';
 process.env.GEMINI_REQUEST_INTERVAL_MS = '0';
 process.env.GEMINI_MAX_ATTEMPTS = '1';

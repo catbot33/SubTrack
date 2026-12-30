@@ -1,6 +1,6 @@
 import { createRequire } from 'module';
 import mammoth from 'mammoth';
-import type { AttachmentResult } from './types.ts';
+import type { AttachmentResult } from '../extraction/types.ts';
 
 const require = createRequire(import.meta.url);
 const pdfParse = require('pdf-parse/lib/pdf-parse.js') as typeof import('pdf-parse');

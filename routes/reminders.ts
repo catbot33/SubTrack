@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import prisma from '../Workers/db.ts';
-import { authenticateJWT } from '../Workers/Authentication-JWT.ts';
-import { runReminderCycle } from '../Workers/reminder-scheduler.ts';
-import { isTimeZone, safeTimeZone } from '../Workers/reminder-utils.ts';
-import { whatsappConfigured } from '../Workers/whatsapp-service.ts';
+import prisma from '../server/db.ts';
+import { authenticateJWT } from '../server/auth/session.ts';
+import { runReminderCycle } from '../server/reminders/reminder-scheduler.ts';
+import { isTimeZone, safeTimeZone } from '../server/reminders/reminder-utils.ts';
+import { whatsappConfigured } from '../server/reminders/whatsapp-service.ts';
 
 /** When reminders are sent. */
 const router = Router();

@@ -1,6 +1,6 @@
 import { CheckCircleIcon, DangerCircleIcon, LetterIcon, LinkRoundIcon, RestartIcon, TrashBinMinimalisticIcon } from '@solar-icons/react/linear';
-import { findSavedMatch, sameMerchant } from '../../Workers/merchant';
-import type { SavedSubscription } from '../../Workers/subscription-store';
+import { findSavedMatch, sameMerchant } from '../../server/subscriptions/merchant';
+import type { SavedSubscription } from '../../server/subscriptions/subscription-store';
 import { billingCycles, isComplete, lastSeenIfOld } from './insights';
 import type { JobResponse, Screen, Subscription } from './types';
 import type { Review } from './use-review';

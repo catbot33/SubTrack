@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, test } from 'node:test';
-import prisma, { closeSubscriptionDatabaseForTests } from './db.ts';
-import { storeAnalysis } from './gmail-watch.ts';
+import prisma, { closeSubscriptionDatabaseForTests } from '../db.ts';
+import { storeAnalysis } from '../gmail/gmail-watch.ts';
 import { remindAboutSaved, runReminderCycle } from './reminder-scheduler.ts';
-import type { SubscriptionResult } from './extractor/types.ts';
+import type { SubscriptionResult } from '../extraction/types.ts';
 
 // A cycle covers every user in the database, so this only runs against one on this computer. WhatsApp is always faked.
 let host = '';

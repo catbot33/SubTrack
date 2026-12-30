@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import prisma from '../Workers/db.ts';
-import { authenticateJWT } from '../Workers/Authentication-JWT.ts';
-import { cancelExtractionJob, confirmExtractionJob, dismissExtractionResult, getExtractionJob, latestExtractionJob, publicJob, startExtraction } from '../Workers/extractor/extraction-jobs.ts';
-import { openGmailTokens } from '../Workers/gmail-token.ts';
-import { saveGmailConnection, storeAnalysis } from '../Workers/gmail-watch.ts';
-import { remindAboutSaved } from '../Workers/reminder-scheduler.ts';
-import { subscriptionStore } from '../Workers/subscription-store.ts';
-import type { ConfirmedFinding } from '../Workers/subscription-store.ts';
+import prisma from '../server/db.ts';
+import { authenticateJWT } from '../server/auth/session.ts';
+import { cancelExtractionJob, confirmExtractionJob, dismissExtractionResult, getExtractionJob, latestExtractionJob, publicJob, startExtraction } from '../server/extraction/extraction-jobs.ts';
+import { openGmailTokens } from '../server/gmail/gmail-token.ts';
+import { saveGmailConnection, storeAnalysis } from '../server/gmail/gmail-watch.ts';
+import { remindAboutSaved } from '../server/reminders/reminder-scheduler.ts';
+import { subscriptionStore } from '../server/subscriptions/subscription-store.ts';
+import type { ConfirmedFinding } from '../server/subscriptions/subscription-store.ts';
 
 /** Gmail scans the user starts. */
 const router = Router();

@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { authenticateJWT, generateSessionToken, passport, SESSION_EXPIRY_MS, verifySessionToken } from '../Workers/Authentication-JWT.ts';
-import type { UserProfile } from '../Workers/Authentication-JWT.ts';
-import { sealGmailTokens } from '../Workers/gmail-token.ts';
-import { saveGmailConnection } from '../Workers/gmail-watch.ts';
+import { authenticateJWT, generateSessionToken, passport, SESSION_EXPIRY_MS, verifySessionToken } from '../server/auth/session.ts';
+import type { UserProfile } from '../server/auth/session.ts';
+import { sealGmailTokens } from '../server/gmail/gmail-token.ts';
+import { saveGmailConnection } from '../server/gmail/gmail-watch.ts';
 
 /** Sign-in, session and setup status. */
 const router = Router();

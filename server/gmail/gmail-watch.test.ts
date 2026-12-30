@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { gmailHealth } from '../app/dashboard/gmail-status.ts';
-import { safeScanError } from './extractor/gemini-client.ts';
-import { gmailAccessProblem } from './extractor/gmail-service.ts';
+import { gmailHealth } from '../../app/dashboard/gmail-status.ts';
+import { safeScanError } from '../extraction/gemini-client.ts';
+import { gmailAccessProblem } from './gmail-service.ts';
 import { connectionStatus, decodeGmailPush } from './gmail-watch.ts';
 
 test('decodes a wrapped Gmail Pub/Sub notification', () => {

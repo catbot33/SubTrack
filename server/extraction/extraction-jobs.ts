@@ -1,8 +1,8 @@
 import { randomUUID } from 'crypto';
 import { analyzeEmails } from './ai-service.ts';
 import { boundedSetting, safeScanError, ScanError } from './gemini-client.ts';
-import { GmailService } from './gmail-service.ts';
-import { normalizeServiceName } from '../merchant.ts';
+import { GmailService } from '../gmail/gmail-service.ts';
+import { normalizeServiceName } from '../subscriptions/merchant.ts';
 import type { ExtractionJob, GmailTokens, ScrapedEmail, SubscriptionResult } from './types.ts';
 
 const jobs = new Map<string, ExtractionJob>();

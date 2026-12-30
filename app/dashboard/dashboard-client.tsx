@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { useCallback, useEffect, useState } from 'react';
 import { AddIcon, BellIcon, CardIcon, DangerCircleIcon, LinkRoundIcon, Logout2Icon, MagnifierIcon, SettingsMinimalisticIcon, Widget5Icon } from '@solar-icons/react/linear';
 import { Widget5Icon as ActiveOverviewIcon, CardIcon as ActiveCardIcon, DangerCircleIcon as ActiveReviewIcon, BellIcon as ActiveBellIcon, LinkRoundIcon as ActiveLinkIcon } from '@solar-icons/react/bold';
-import type { SavedSubscription } from '../../Workers/subscription-store';
+import type { SavedSubscription } from '../../server/subscriptions/subscription-store';
 import ConnectionsScreen from './connections-screen';
 import DeleteSubscriptionDialog from './delete-subscription-dialog';
 import { initialsFor } from './insights';

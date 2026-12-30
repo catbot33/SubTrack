@@ -2,7 +2,7 @@ import Image from 'next/image';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { LockKeyholeMinimalisticIcon, Login3Icon } from '@solar-icons/react/linear';
-import { verifySessionToken } from '../Workers/Authentication-JWT.ts';
+import { verifySessionToken } from '../server/auth/session.ts';
 
 type SignInPageProps = {
   searchParams: Promise<{

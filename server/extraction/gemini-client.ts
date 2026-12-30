@@ -1,5 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import { GMAIL_ACCESS_PROBLEMS, gmailAccessProblem } from './gmail-service.ts';
+import { GMAIL_ACCESS_PROBLEMS, gmailAccessProblem } from '../gmail/gmail-service.ts';
 
 export class ScanError extends Error {
   code: string;

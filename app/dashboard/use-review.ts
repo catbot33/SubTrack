@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { findSavedMatch } from '../../Workers/merchant';
-import type { SavedSubscription } from '../../Workers/subscription-store';
+import { findSavedMatch } from '../../server/subscriptions/merchant';
+import type { SavedSubscription } from '../../server/subscriptions/subscription-store';
 import { isComplete } from './insights';
 import type { JobResponse, Screen, Subscription, View } from './types';
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { SavedSubscription } from '../../Workers/subscription-store';
+import type { SavedSubscription } from '../../server/subscriptions/subscription-store';
 import { parseSavedAmount } from './insights';
 
 /** Dollar rates for the currencies the saved subscriptions use. */

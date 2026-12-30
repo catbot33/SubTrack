@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, test } from 'node:test';
-import prisma, { closeSubscriptionDatabaseForTests } from './db.ts';
+import prisma, { closeSubscriptionDatabaseForTests } from '../db.ts';
 import { createSubscriptionStore, validateManualSubscription } from './subscription-store.ts';
 import type { ConfirmedFinding } from './subscription-store.ts';
-import type { JWTPayload } from './Authentication-JWT.ts';
+import type { JWTPayload } from '../auth/session.ts';
 
 const input = { serviceName: '  Fixture merchant  ', billingFrequency: 'monthly', renewalOrEndDate: '2026-10-03', requestId: 'unit-test-request-001' };
 

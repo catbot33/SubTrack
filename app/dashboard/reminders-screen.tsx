@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ClockCircleIcon, LinkRoundIcon } from '@solar-icons/react/linear';
-import type { SavedSubscription } from '../../Workers/subscription-store';
+import type { SavedSubscription } from '../../server/subscriptions/subscription-store';
 import { getSettings } from './reminder-settings';
 import type { ReminderSettings } from './reminder-settings';
 import shared from './shared.module.css';

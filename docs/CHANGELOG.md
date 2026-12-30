@@ -6,6 +6,7 @@ All notable changes on the `Trying-structuring` branch.
 
 - **Routes:** `server.ts` (746 lines) now only sets up and starts the app. The 35 routes moved unchanged into `routes/`, one file per area. The same-origin check is in `routes/same-origin.ts` and covers the same paths as before.
 - **Dashboard:** `dashboard-client.tsx` (867 lines) now only holds navigation and shared state. Each screen has its own component and stylesheet in `app/dashboard/` (`overview`, `subscriptions`, `review`, `reminders`, `connections`, `settings`). `shared.module.css` holds the styles that several screens use, and scan and review logic is in `use-review.ts`. Look and behaviour are unchanged.
+- **Backend folders:** `Workers/` is now `server/`, grouped into `auth`, `gmail`, `extraction` (scans and AI email reading), `reminders` and `subscriptions`, with `db.ts` next to them. `Authentication-JWT.ts` is now `auth/session.ts`. Only import paths changed. Older entries and the cleanup and audit docs use the old paths.
 
 ## Unreleased — Database load fixes
 
@@ -24,7 +25,7 @@ Details, measurements and risks: `DATABASE_LOAD_FIXES.md`.
 - **Costs and Overview:** amounts such as `Rs. 1,500`, `Rs500` and `R$ 20` are read correctly, and the Overview states what really needs attention.
 - **WhatsApp template:** reminders use an approved template when `WHATSAPP_REMINDER_TEMPLATE_NAME` is set (and `WHATSAPP_REMINDER_TEMPLATE_LANGUAGE`, default `en_US`). The template body needs 3 variables: `{{1}}` name and cost, `{{2}}` when, `{{3}}` date. Without it, reminders are plain text, which WhatsApp only delivers within 24 hours of the person's last message.
 - **Gmail:** reconnecting no longer skips mail, missing permission asks the user to reconnect, rate limits don't, and Connections and Settings show the same status. Watch registration uses the mailbox lock.
-- **Tests:** added `Workers/extraction-confirm.test.ts`, an integration test for `/api/extraction/confirm`.
+- **Tests:** added `server/extraction/extraction-confirm.test.ts`, an integration test for `/api/extraction/confirm`.
 - **Database polling:** the 5-second timers are gone. Reminders and Gmail events run when there is work or when something is due. Background dashboard tabs no longer poll.
 
 ## Unreleased — Phase 2 (dead code and dependencies), complete

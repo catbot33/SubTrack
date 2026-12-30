@@ -1,6 +1,6 @@
 import { google, type gmail_v1 } from 'googleapis';
 import { canParseAttachment, parseAttachment } from './attachment-parser.ts';
-import type { AttachmentResult, GmailTokens, ScrapedEmail } from './types.ts';
+import type { AttachmentResult, GmailTokens, ScrapedEmail } from '../extraction/types.ts';
 
 export const GMAIL_UPDATES_QUERY = 'category:updates -category:promotions';
 export type GmailWatch = { historyId: string; expiration?: Date };

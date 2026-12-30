@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import { BellIcon, CalendarMarkIcon, DangerCircleIcon, LinkRoundIcon, ShieldCheckIcon } from '@solar-icons/react/linear';
-import type { SavedSubscription } from '../../Workers/subscription-store';
+import type { SavedSubscription } from '../../server/subscriptions/subscription-store';
 import { attentionText, formatUsd, initialsFor, parseSavedAmount, projectedAnnualUsd } from './insights';
 import type { Screen } from './types';
 import type { useUsdRates } from './use-usd-rates';

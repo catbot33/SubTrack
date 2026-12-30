@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { verifySessionToken } from '../../Workers/Authentication-JWT.ts';
+import { verifySessionToken } from '../../server/auth/session.ts';
 import DashboardClient from './dashboard-client.tsx';
 
 export const metadata: Metadata = {

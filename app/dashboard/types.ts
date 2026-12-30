@@ -1,4 +1,4 @@
-import type { SubscriptionEvidence, SubscriptionResult } from '../../Workers/extractor/types';
+import type { SubscriptionEvidence, SubscriptionResult } from '../../server/extraction/types';
 
 export type DashboardUser = { name: string; email: string; avatar?: string };
 export type Subscription = {

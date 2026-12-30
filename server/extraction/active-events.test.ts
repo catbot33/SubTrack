@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { latestActiveSubscriptions } from './extraction-jobs.ts';
-import { GmailService, GMAIL_UPDATES_QUERY } from './gmail-service.ts';
+import { GmailService, GMAIL_UPDATES_QUERY } from '../gmail/gmail-service.ts';
 import { resultFromAI } from './ai-service.ts';
 import type { ScrapedEmail, SubscriptionResult, SubscriptionTag } from './types.ts';
 

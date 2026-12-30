@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import prisma from './db.ts';
+import prisma from '../db.ts';
 import { sendWhatsAppReminder, sendWhatsAppTemplate, UNCONFIRMED_MESSAGE, WhatsAppUncertainError } from './whatsapp-service.ts';
 import { dueReminder, isReminderTime, nextReminderTime } from './reminder-utils.ts';
 

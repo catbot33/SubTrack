@@ -13,10 +13,10 @@ Two separate fixes. No new dependencies, no schema change, no migration, and no 
 
 | File | Change |
 |---|---|
-| `Workers/gmail-watch.ts` | One reusable fallback row per mailbox. A rejected sign-in sets `watchStatus` to `reconnect_required` and stops retries. Finished fallback rows, and other finished events older than 7 days, are deleted at startup and every 6 hours. Pending, processing, paused and retryable events are never deleted. |
+| `server/gmail/gmail-watch.ts` | One reusable fallback row per mailbox. A rejected sign-in sets `watchStatus` to `reconnect_required` and stops retries. Finished fallback rows, and other finished events older than 7 days, are deleted at startup and every 6 hours. Pending, processing, paused and retryable events are never deleted. |
 | `server.ts` | Deleting an account also deletes its Gmail events. |
-| `app/dashboard/reminder-panels.tsx` | Shows "Gmail access expired · Reconnect Gmail". |
-| `Workers/gmail-watch.test.ts` | Test for which errors mean "reconnect". |
+| `app/dashboard/connections-screen.tsx` | Shows "Gmail access expired · Reconnect Gmail". |
+| `server/gmail/gmail-watch.test.ts` | Test for which errors mean "reconnect". |
 
 ## Fix 2: constant database polling
 
@@ -27,12 +27,12 @@ Two 5-second timers queried the database whether or not there was work. Nearly a
 
 | File | Change |
 |---|---|
-| `Workers/reminder-scheduler.ts` | Sleeps until the next pending delivery or the next local midnight, for at most 1 hour. A change made during a run triggers another run. |
-| `Workers/reminder-utils.ts` | `nextDateChange()` finds the next local midnight. |
-| `Workers/gmail-watch.ts` | The event worker runs when events are added, and only wakes itself while some are waiting. The fallback sync drops to hourly when no mailbox can be synced, and returns to normal when one is connected or resumed. |
+| `server/reminders/reminder-scheduler.ts` | Sleeps until the next pending delivery or the next local midnight, for at most 1 hour. A change made during a run triggers another run. |
+| `server/reminders/reminder-utils.ts` | `nextDateChange()` finds the next local midnight. |
+| `server/gmail/gmail-watch.ts` | The event worker runs when events are added, and only wakes itself while some are waiting. The fallback sync drops to hourly when no mailbox can be synced, and returns to normal when one is connected or resumed. |
 | `server.ts` | Adding a subscription and confirming findings now trigger the reminder check. They relied on the 5-second timer before. |
 | `app/dashboard/dashboard-client.tsx` | A background tab doesn't poll. It refreshes when the user returns. |
-| `Workers/reminder-scheduler.test.ts` | Tests `nextDateChange()` in every time zone and across a clock change. |
+| `server/reminders/reminder-scheduler.test.ts` | Tests `nextDateChange()` in every time zone and across a clock change. |
 
 ## Before and after
 
@@ -70,10 +70,10 @@ A verification audit compared both fixes with the original code. Four defects we
 
 | Defect | Fix | Checked by |
 |---|---|---|
-| Cleanup deleted unfinished events older than 7 days | Only `completed`, `ignored` and exhausted `failed` events are deleted (`Workers/gmail-watch.ts`) | Every status, attempt count and age |
-| Two processes could sync the same mailbox | One worker per mailbox, using a short row lock and a 2-minute lease renewed every 30 seconds. Fallback no longer resets a row that is being synced. (`Workers/gmail-watch.ts`) | 3 processes starting together, 6 runs: each email analysed once. A 150-second sync with a second process waiting: no repeats. |
-| A reminder stayed in `sending` after a crash | After 2 minutes it is recovered. The final remediation below changed when it is sent again. (`Workers/reminder-scheduler.ts`) | Crash and database loss while sending; 3 processes recovering together sent it once |
-| Dismissed findings came back | A repeated scan no longer changes a finding's status (`Workers/gmail-watch.ts`) | Dismissed, superseded and pending findings |
+| Cleanup deleted unfinished events older than 7 days | Only `completed`, `ignored` and exhausted `failed` events are deleted (`server/gmail/gmail-watch.ts`) | Every status, attempt count and age |
+| Two processes could sync the same mailbox | One worker per mailbox, using a short row lock and a 2-minute lease renewed every 30 seconds. Fallback no longer resets a row that is being synced. (`server/gmail/gmail-watch.ts`) | 3 processes starting together, 6 runs: each email analysed once. A 150-second sync with a second process waiting: no repeats. |
+| A reminder stayed in `sending` after a crash | After 2 minutes it is recovered. The final remediation below changed when it is sent again. (`server/reminders/reminder-scheduler.ts`) | Crash and database loss while sending; 3 processes recovering together sent it once |
+| Dismissed findings came back | A repeated scan no longer changes a finding's status (`server/gmail/gmail-watch.ts`) | Dismissed, superseded and pending findings |
 
 Account deletion now removes the user before the events, so it locks rows in the same order as the worker (`server.ts`). 40 deletions during syncing gave no deadlocks.
 
@@ -83,7 +83,7 @@ Seven remaining defects from the audit. No schema change and no new dependency. 
 
 ### 1. Duplicate WhatsApp messages
 - **Root cause:** a timeout (15 s), a dropped connection and a gateway error were all treated as "not sent" and retried, up to 3 times. A failed database save after a successful send also counted as a failed send. Meta's send API documents no idempotency key, so a repeat can't be detected by WhatsApp.
-- **Fix:** `Workers/whatsapp-service.ts` separates "not sent" (Meta returned an error, or no connection was made) from "unknown". The timeout is now 45 s. "Not sent" is retried as before. "Unknown" becomes the new delivery status `unconfirmed` and isn't repeated, because another reminder goes out the next day. Only the last reminder before a renewal is sent once more. Results that can't be saved are kept in memory and saved when the database returns. A crash while sending follows the same rule.
+- **Fix:** `server/reminders/whatsapp-service.ts` separates "not sent" (Meta returned an error, or no connection was made) from "unknown". The timeout is now 45 s. "Not sent" is retried as before. "Unknown" becomes the new delivery status `unconfirmed` and isn't repeated, because another reminder goes out the next day. Only the last reminder before a renewal is sent once more. Results that can't be saved are kept in memory and saved when the database returns. A crash while sending follows the same rule.
 
 | Fault | Messages delivered before | After | After, last reminder |
 |---|---|---|---|
@@ -96,17 +96,17 @@ Seven remaining defects from the audit. No schema change and no new dependency. 
 
 ### 2. Cancelled reminders
 - **Root cause:** an edit cancels the pending reminder. The scheduler then tried to create it again, found the same unique key and did nothing.
-- **Fix:** `dueReminder()` in `Workers/reminder-utils.ts` decides what is due today, both when creating and when sending. A cancelled reminder that is still due is brought back, keeping its retry time. One that is no longer due is cancelled instead of sent. The message always uses the current name, cost and date.
+- **Fix:** `dueReminder()` in `server/reminders/reminder-utils.ts` decides what is due today, both when creating and when sending. A cancelled reminder that is still due is brought back, keeping its retry time. One that is no longer due is cancelled instead of sent. The message always uses the current name, cost and date.
 - **Tested:** 11 cases (10 kinds of edit, and no edit) while a failed send waits to retry. Before: 5 of the 7 reminders that should have been sent were lost. After: all 11 correct, and editing after the reminder was sent never repeats it.
 
 ### 3. Mail missed on reconnection
 - **Root cause:** in push mode, registering the watch replaced the saved cursor with Google's current one. After an expired cursor, only 7 days were searched, and the new cursor was read at the same time as the mail list. Emails that couldn't be read were skipped while the cursor moved on.
-- **Fix (`Workers/gmail-watch.ts`):** the saved cursor always wins. After a 404, the search goes back to the last sync (7 to 30 days), and the cursor is read before the list. If an email can't be read or analysed, the cursor stays and the email is tried again. After 5 attempts, an email the AI never answers properly is skipped.
+- **Fix (`server/gmail/gmail-watch.ts`):** the saved cursor always wins. After a 404, the search goes back to the last sync (7 to 30 days), and the cursor is read before the list. If an email can't be read or analysed, the cursor stays and the email is tried again. After 5 attempts, an email the AI never answers properly is skipped.
 - **historyId:** Google documents it as a string in push messages, `history.list` and `watch`. Strings are accepted at any length. Whole numbers are accepted too, as long as they're exact.
 
 ### 4. Sign-in errors
 - **Root cause:** only `invalid_grant` meant "reconnect". Missing permission and a missing refresh token were retried forever. The manual scan had the opposite problem: it told users to reconnect for every 403, including rate limits.
-- **Fix:** `gmailAccessProblem()` in `Workers/extractor/gmail-service.ts` is used by both.
+- **Fix:** `gmailAccessProblem()` in `server/gmail/gmail-service.ts` is used by both.
 
 | Asks the user to reconnect | Retried |
 |---|---|
@@ -130,7 +130,7 @@ Seven remaining defects from the audit. No schema change and no new dependency. 
 | 50 s database outage during a 100 s sync | No repeats | No repeats |
 
 ### 7. `/api/extraction/confirm`
-`Workers/extraction-confirm.test.ts` starts the real server and checks the whole flow: scan, rejected requests, confirm, repeated confirm and the reminder. Every outside service is faked. It only runs against a database on this computer and after `npm run build`. Otherwise it is skipped.
+`server/extraction/extraction-confirm.test.ts` starts the real server and checks the whole flow: scan, rejected requests, confirm, repeated confirm and the reminder. Every outside service is faked. It only runs against a database on this computer and after `npm run build`. Otherwise it is skipped.
 
 ### Performance
 Same setup as the table above, 5 minutes after startup.

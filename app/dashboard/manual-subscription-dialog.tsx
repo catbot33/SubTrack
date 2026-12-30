@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { CloseCircleIcon } from '@solar-icons/react/linear';
-import type { SavedSubscription } from '../../Workers/subscription-store';
-import { sameMerchant } from '../../Workers/merchant';
+import type { SavedSubscription } from '../../server/subscriptions/subscription-store';
+import { sameMerchant } from '../../server/subscriptions/merchant';
 import styles from './shared.module.css';
 
 export default function ManualSubscriptionDialog({ onClose, onSaved, saved, subscription }: {

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
-import { authenticateJWT } from '../Workers/Authentication-JWT.ts';
+import { authenticateJWT } from '../server/auth/session.ts';
 
 /** Currency rates for the spending totals. */
 const router = Router();

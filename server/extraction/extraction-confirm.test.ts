@@ -4,9 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { test } from 'node:test';
-import prisma, { closeSubscriptionDatabaseForTests } from './db.ts';
-import { generateSessionToken } from './Authentication-JWT.ts';
-import { sealGmailTokens } from './gmail-token.ts';
+import prisma, { closeSubscriptionDatabaseForTests } from '../db.ts';
+import { generateSessionToken } from '../auth/session.ts';
+import { sealGmailTokens } from '../gmail/gmail-token.ts';
 
 // Starts the real server, so it only runs against a database on this computer and after `npm run build`.
 function skipReason(): string | false {

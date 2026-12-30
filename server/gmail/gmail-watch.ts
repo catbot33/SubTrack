@@ -1,11 +1,11 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import type { GmailConnection, GmailWebhookEvent, Prisma } from '@prisma/client';
-import prisma from './db.ts';
+import prisma from '../db.ts';
 import { openGmailTokens, sealGmailTokens } from './gmail-token.ts';
-import { analyzeEmails } from './extractor/ai-service.ts';
-import { GMAIL_ACCESS_PROBLEMS, gmailAccessProblem, GmailService } from './extractor/gmail-service.ts';
-import type { GmailTokens, SubscriptionResult } from './extractor/types.ts';
-import { findSavedMatch, sameMerchant } from './merchant.ts';
+import { analyzeEmails } from '../extraction/ai-service.ts';
+import { GMAIL_ACCESS_PROBLEMS, gmailAccessProblem, GmailService } from './gmail-service.ts';
+import type { GmailTokens, SubscriptionResult } from '../extraction/types.ts';
+import { findSavedMatch, sameMerchant } from '../subscriptions/merchant.ts';
 
 type PushEnvelope = {
   message?: { data?: string; messageId?: string; message_id?: string };
