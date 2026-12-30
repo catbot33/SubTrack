@@ -1,14 +1,15 @@
 {
-  "name": "google-outlook-auth-jwt",
+  "name": "subtrack",
   "version": "1.0.0",
   "type": "module",
-  "description": "SubTrack authentication and Next.js frontend",
+  "description": "Finds subscriptions in Gmail and reminds people on WhatsApp before they renew",
   "main": "server.ts",
   "scripts": {
     "build": "next build",
     "start": "node server.ts --production",
     "dev": "node server.ts",
     "typecheck": "tsc --noEmit",
+    "test": "node --test --test-concurrency=1 \"server/**/*.test.ts\" \"app/**/*.test.ts\"",
     "db:generate": "node node_modules/prisma/build/index.js generate",
     "db:migrate": "node node_modules/prisma/build/index.js migrate dev",
     "db:studio": "node node_modules/prisma/build/index.js studio",

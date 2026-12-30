@@ -6,6 +6,11 @@ import { createSubscriptionStore, validateManualSubscription } from './subscript
 import type { ConfirmedFinding } from './subscription-store.ts';
 import type { JWTPayload } from '../auth/session.ts';
 
+// Writes to the database, so that part only runs against one on this computer.
+let host = '';
+try { host = new URL(process.env.DATABASE_URL ?? '').hostname; } catch { /* Not set. */ }
+const options = { skip: ['localhost', '127.0.0.1', '[::1]'].includes(host) ? false : 'needs a local DATABASE_URL' };
+
 const input = { serviceName: '  Fixture merchant  ', billingFrequency: 'monthly', renewalOrEndDate: '2026-10-03', requestId: 'unit-test-request-001' };
 
 test('manual form requires merchant, supported frequency and a real date, but not cost', () => {
@@ -15,7 +20,7 @@ test('manual form requires merchant, supported frequency and a real date, but no
     { ...input, renewalOrEndDate: '' }, { ...input, renewalOrEndDate: '2026-02-30' }, { ...input, requestId: '../../escape' }]) assert.throws(() => validateManualSubscription(invalid));
 });
 
-test('database subscriptions persist, isolate users, deduplicate, and cascade with their user', async () => {
+test('database subscriptions persist, isolate users, deduplicate, and cascade with their user', options, async () => {
   const suffix = randomUUID();
   const user = { id: 'provider-' + suffix, email: `subtrack-test-${suffix}@example.invalid`, name: 'Test user', provider: 'google' } as JWTPayload;
   const other = { ...user, id: 'provider-other-' + suffix, email: `subtrack-other-${suffix}@example.invalid` };
@@ -70,7 +75,7 @@ async function withUser(run: (user: JWTPayload) => Promise<void>) {
   try { await run(user); } finally { await prisma.user.deleteMany({ where: { email: user.email } }); }
 }
 
-test('a new receipt updates the saved subscription instead of adding a second one', () => withUser(async (user) => {
+test('a new receipt updates the saved subscription instead of adding a second one', options, () => withUser(async (user) => {
   const store = createSubscriptionStore();
   const manual = await store.addManual(user, { ...input, serviceName: 'Netflix', amount: '$8', requestId: randomUUID() });
   await store.setReminder(user, manual.id, false);
@@ -86,7 +91,7 @@ test('a new receipt updates the saved subscription instead of adding a second on
   assert.deepEqual(result.subscriptions.map((item) => [item.serviceName, item.amount]).sort(), [['Netflix', '$12'], ['Spotify', '$10']]);
 }));
 
-test('the user can keep a second subscription from the same merchant, and repeating a confirmation adds nothing', () => withUser(async (user) => {
+test('the user can keep a second subscription from the same merchant, and repeating a confirmation adds nothing', options, () => withUser(async (user) => {
   const store = createSubscriptionStore();
   const first = await store.addExtracted(user, [finding('one')]);
   await store.addExtracted(user, [finding('two', { saveAs: 'new', amount: '$20' })]);
@@ -100,7 +105,7 @@ test('the user can keep a second subscription from the same merchant, and repeat
   });
 }));
 
-test('editing the name of a plan billed on the 31st keeps its billing day', () => withUser(async (user) => {
+test('editing the name of a plan billed on the 31st keeps its billing day', options, () => withUser(async (user) => {
   const store = createSubscriptionStore();
   const added = await store.addManual(user, { ...input, renewalOrEndDate: '2026-01-31', requestId: randomUUID() });
   const [shown] = await store.list(user);

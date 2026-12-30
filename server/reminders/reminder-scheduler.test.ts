@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addBillingCycle, buildRenewalMessage, dateKeyInTimeZone, daysBetweenCalendarDates, dueReminder, isReminderTime, isTimeZone, nextReminderTime, rollRenewalForward } from './reminder-utils.ts';
+import { addBillingCycle, buildRenewalMessage, daysBetweenCalendarDates, dueReminder, isReminderTime, isTimeZone, nextReminderTime, rollRenewalForward } from './reminder-utils.ts';
 import { normalizeWhatsAppNumber, sendWhatsAppReminder, sendWhatsAppTemplate, WhatsAppDeliveryError, WhatsAppUncertainError } from './whatsapp-service.ts';
 
 test('daily reminder windows use calendar days', () => {

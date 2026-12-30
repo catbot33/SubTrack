@@ -7,6 +7,7 @@ All notable changes on the `Trying-structuring` branch.
 - **Routes:** `server.ts` (746 lines) now only sets up and starts the app. The 35 routes moved unchanged into `routes/`, one file per area. The same-origin check is in `routes/same-origin.ts` and covers the same paths as before.
 - **Dashboard:** `dashboard-client.tsx` (867 lines) now only holds navigation and shared state. Each screen has its own component and stylesheet in `app/dashboard/` (`overview`, `subscriptions`, `review`, `reminders`, `connections`, `settings`). `shared.module.css` holds the styles that several screens use, and scan and review logic is in `use-review.ts`. Look and behaviour are unchanged.
 - **Backend folders:** `Workers/` is now `server/`, grouped into `auth`, `gmail`, `extraction` (scans and AI email reading), `reminders` and `subscriptions`, with `db.ts` next to them. `Authentication-JWT.ts` is now `auth/session.ts`. Only import paths changed. Older entries and the cleanup and audit docs use the old paths.
+- **Project setup:** added `README.md` and `npm test`. Every test that writes to a database now skips itself unless that database is on this computer. The package is named `subtrack` instead of `google-outlook-auth-jwt`.
 
 ## Unreleased — Database load fixes
 

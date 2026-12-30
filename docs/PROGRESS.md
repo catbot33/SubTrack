@@ -6,7 +6,7 @@
 |---|---|---|
 | 1 — Codebase cleanup | Done, pushed | `2784ab2` |
 | 2 — Dead code and dependencies | Done, pushed | `4766422`, `817fc0d` |
-| 3 — Restructuring | Not started | — |
+| 3 — Restructuring | Done, not pushed. See `CHANGELOG.md`. | `d59508d`, `e0a0a26`, `1a9902b`, `aeb9829` and the README commit |
 
 ## Phase 2 batches
 
@@ -125,7 +125,7 @@ Combined Phases 1 and 2, from `b858e2f`, excluding docs and the lockfile: 14 fil
 - **P2-S3 and P2-S4:** data fields that are written but never read. Kept, because one of them is stored data.
 - **Phase 1 V1 to V3:** `scripts/migrate-direct.mjs`, `next-env.d.ts` tracked in git, and `EXTRACTOR_ENV_PATH`.
 - **TD-6:** add ESLint so linting can be validated.
-- **Package metadata:** the name is still `google-outlook-auth-jwt`.
+- **Package metadata:** the name was `google-outlook-auth-jwt` until the restructuring renamed it to `subtrack`.
 - **TD-2:** `npm audit` reports 10 known vulnerabilities, from before Phase 1. These need upgrades.
 
 ### Readiness for Phase 3
