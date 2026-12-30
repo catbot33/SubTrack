@@ -1362,6 +1362,14 @@
   cursor: pointer;
 }
 
+.reviewNote { grid-column: 1 / -1; margin: 0; color: #65501a; font-size: 12px; line-height: 1.5; }
+.subscriptionCard label.reviewNote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.subscriptionCard label.reviewNote > span { color: inherit; font-size: 12px; }
+.subscriptionCard label.reviewNote > select { width: auto; max-width: 100%; }
+.cancellationNotice { width: min(100%, 1080px); margin-bottom: 14px; padding: 16px; border: 1px solid #ead6dc; border-radius: 15px; background: #fff8fa; }
+.cancellationNotice strong { font-size: 14px; }
+.cancellationNotice p { margin: 6px 0 0; color: #4a534d; font-size: 13px; line-height: 1.5; }
+
 .removeButton svg {
   width: 17px;
   height: 17px;

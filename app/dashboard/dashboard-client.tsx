@@ -26,6 +26,8 @@ import { Widget5Icon as ActiveOverviewIcon, CardIcon as ActiveCardIcon, DangerCi
 import styles from './dashboard.module.css';
 import type { SubscriptionEvidence, SubscriptionResult } from '../../Workers/extractor/types';
 import type { SavedSubscription } from '../../Workers/subscription-store';
+import { findSavedMatch, sameMerchant } from '../../Workers/merchant';
+import { attentionText, lastSeenIfOld, parseSavedAmount } from './insights';
 import ManualSubscriptionDialog from './manual-subscription-dialog';
 import DeleteSubscriptionDialog from './delete-subscription-dialog';
 import { ConnectionsPanel, RemindersPanel } from './reminder-panels';
@@ -39,7 +41,7 @@ type Subscription = {
   from: string;
   date: string;
   timestamp: number;
-  tag: 'subscription' | 'trial';
+  tag: 'subscription' | 'trial' | 'cancellation';
   serviceName: string;
   amount?: string;
   billingFrequency?: string;
@@ -48,6 +50,8 @@ type Subscription = {
   renewalEstimate?: SubscriptionResult['renewalEstimate'];
   summary: string;
   evidence?: SubscriptionEvidence;
+  /** 'new' keeps this as a separate subscription instead of updating the saved one. */
+  saveAs?: string;
 };
 type JobResponse = {
   jobId: string;
@@ -85,35 +89,9 @@ function formatRenewal(date?: string): string {
   return new Intl.DateTimeFormat('en', { month: 'short', day: '2-digit', timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z'));
 }
 
-const supportedCurrencyCodes = [
-  'AED', 'ARS', 'AUD', 'BDT', 'BGN', 'BHD', 'BRL', 'CAD', 'CHF', 'CLP', 'CNY', 'COP', 'CZK', 'DKK', 'DZD', 'EGP',
-  'EUR', 'GBP', 'GHS', 'HKD', 'HUF', 'IDR', 'ILS', 'INR', 'ISK', 'JOD', 'JPY', 'KES', 'KRW', 'KWD', 'LKR', 'MAD',
-  'MXN', 'MYR', 'NGN', 'NOK', 'NPR', 'NZD', 'OMR', 'PEN', 'PHP', 'PKR', 'PLN', 'QAR', 'RON', 'RSD', 'RUB', 'SAR',
-  'SEK', 'SGD', 'THB', 'TRY', 'TWD', 'UAH', 'USD', 'VND', 'ZAR',
-] as const;
-
-function parseSavedAmount(value?: string): { amount: number; currency: string } | null {
-  if (!value) return null;
-  const upper = value.toUpperCase();
-  const explicitCode = supportedCurrencyCodes.find((code) => new RegExp(`\\b${code}\\b`).test(upper));
-  const currency = explicitCode || (upper.includes('CA$') || upper.includes('C$') ? 'CAD'
-    : upper.includes('AU$') || upper.includes('A$') ? 'AUD'
-      : upper.includes('NZ$') ? 'NZD' : upper.includes('SG$') ? 'SGD'
-        : value.includes('€') ? 'EUR' : value.includes('£') ? 'GBP' : value.includes('₹') ? 'INR'
-          : value.includes('¥') ? 'JPY' : /\bRS\.?\s/i.test(value) ? 'PKR' : value.includes('$') ? 'USD' : undefined);
-  const numericText = value.replace(/[^0-9.,-]/g, '');
-  const lastComma = numericText.lastIndexOf(',');
-  const lastDot = numericText.lastIndexOf('.');
-  const normalizedNumber = lastComma >= 0 && lastDot >= 0
-    ? lastComma > lastDot
-      ? numericText.replaceAll('.', '').replace(',', '.')
-      : numericText.replaceAll(',', '')
-    : lastComma >= 0
-      ? numericText.length - lastComma - 1 <= 2 ? numericText.replace(',', '.') : numericText.replaceAll(',', '')
-      : numericText.split('.').length > 2 ? numericText.replaceAll('.', '') : numericText;
-  const numeric = Number(normalizedNumber);
-  return currency && Number.isFinite(numeric) ? { amount: numeric, currency } : null;
-}
+const billingCycles = ['weekly', 'monthly', 'quarterly', 'annually'];
+const isComplete = (item: Subscription) => Boolean(item.serviceName.trim()) && item.serviceName !== 'Not found' &&
+  billingCycles.includes(item.billingFrequency || '') && /^\d{4}-\d{2}-\d{2}$/.test(item.renewalOrEndDate || '');
 
 function projectedAnnualUsd(item: SavedSubscription, usdRates: Record<string, number>): number | null {
   const parsed = parseSavedAmount(item.amount);
@@ -139,6 +117,9 @@ export default function DashboardClient({
   const [job, setJob] = useState<JobResponse | null>(null);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [pendingCandidates, setPendingCandidates] = useState<Subscription[]>([]);
+  const [cancellations, setCancellations] = useState<Subscription[]>([]);
+  const [cancellationSaving, setCancellationSaving] = useState<string | null>(null);
+  const [savedCount, setSavedCount] = useState(0);
   const [error, setError] = useState('');
   const [screen, setScreen] = useState<Screen>(autoStart ? 'Needs review' : 'Overview');
   const [saved, setSaved] = useState<SavedSubscription[]>([]);
@@ -203,7 +184,9 @@ export default function DashboardClient({
     const response = await fetch('/api/review-candidates', { cache: 'no-store' });
     const data = await response.json() as { candidates?: Subscription[]; error?: string };
     if (!response.ok) throw new Error(data.error || 'Unable to load new Gmail findings.');
-    const candidates = data.candidates ?? [];
+    const all = data.candidates ?? [];
+    const candidates = all.filter((item) => item.tag !== 'cancellation');
+    setCancellations(all.filter((item) => item.tag === 'cancellation'));
     setPendingCandidates(candidates);
     return candidates;
   }, []);
@@ -215,7 +198,7 @@ export default function DashboardClient({
     }
     if (next === 'Needs review') {
       void refreshCandidates().then((candidates) => {
-        if (view === 'idle' && candidates.length) { setSubscriptions(candidates); setJob(null); setView('review'); }
+        if ((view === 'idle' || view === 'confirmed') && candidates.length) { setSubscriptions(candidates); setJob(null); setView('review'); }
       }).catch(() => setLoadError('Unable to load new Gmail findings. Refresh to retry.'));
     }
   };
@@ -250,8 +233,23 @@ export default function DashboardClient({
     let active = true;
     const restore = async () => {
       try {
+        // Reminders arrive in the user's own daytime. If this fails, the next visit tries again.
+        void fetch('/api/reminders/time-zone', {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+        }).catch(() => undefined);
+        const latest = autoStart ? null : fetch('/api/extraction/latest', { cache: 'no-store' })
+          .then(async (response) => response.ok ? (await response.json()).job as JobResponse | null : null).catch(() => null);
         await Promise.all([refreshSaved(), refreshCandidates()]);
+        const unfinished = await latest;
         if (!active) return;
+        if (unfinished) {
+          setJob(unfinished);
+          latestJob.current = unfinished;
+          setSubscriptions(unfinished.results);
+          setError(unfinished.stage === 'failed' ? unfinished.error || unfinished.detail : '');
+          setView(['completed', 'cancelled', 'failed'].includes(unfinished.stage) ? 'review' : 'scanning');
+        }
       } catch { if (active) setLoadError('Unable to load saved subscriptions. Refresh to retry.'); }
       if (!active) return;
       setReady(true);
@@ -374,8 +372,10 @@ export default function DashboardClient({
     if ((!job?.jobId && !isWebhookReview) || confirmLock.current) return;
     confirmLock.current = true;
     setConfirming(true);
-    if (subscriptions.some((item) => !item.serviceName.trim() || !item.billingFrequency || item.billingFrequency === 'Not found' || !/^\d{4}-\d{2}-\d{2}$/.test(item.renewalOrEndDate || ''))) {
-      setError('Merchant, billing frequency, and renewal date are required for every subscription.');
+    const complete = subscriptions.filter(isComplete);
+    const remaining = subscriptions.filter((item) => !isComplete(item));
+    if (!complete.length) {
+      setError('Add a merchant, billing cycle and renewal date to at least one subscription.');
       setView('review');
       confirmLock.current = false;
       setConfirming(false);
@@ -385,15 +385,18 @@ export default function DashboardClient({
       const response = await fetch(isWebhookReview ? '/api/review-candidates/confirm' : '/api/extraction/confirm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jobId: job?.jobId, subscriptions }),
+        body: JSON.stringify({ jobId: job?.jobId, subscriptions: complete }),
       });
       const data = (await response.json()) as JobResponse & { error?: string; savedSubscriptions: SavedSubscription[] };
       if (!response.ok) throw new Error(data.error || 'Unable to confirm subscriptions.');
-      setJob(data);
-      setSaved((current) => [...new Map([...data.savedSubscriptions, ...current].map((item) => [item.id, item])).values()]);
-      if (isWebhookReview) setPendingCandidates((current) => current.filter((item) => !subscriptions.some((savedItem) => savedItem.candidateId === item.candidateId)));
+      if (!isWebhookReview) setJob(data);
+      setSaved(data.savedSubscriptions);
+      setPendingCandidates((current) => current.filter((item) => !complete.some((savedItem) => savedItem.emailId === item.emailId)));
       setError('');
-      setView('confirmed');
+      setSubscriptions(remaining);
+      setSavedCount(complete.length);
+      if (remaining.length) setSaveNotice(`${complete.length} saved. Add the missing details to save the rest.`);
+      setView(remaining.length ? 'review' : 'confirmed');
     } catch (confirmError) {
       setError(confirmError instanceof Error ? confirmError.message : 'Unable to confirm subscriptions.');
       setView('review');
@@ -406,6 +409,11 @@ export default function DashboardClient({
   const removeReviewItem = async (subscription: Subscription, index: number) => {
     if (!subscription.candidateId) {
       setSubscriptions((current) => current.filter((_, itemIndex) => itemIndex !== index));
+      setPendingCandidates((current) => current.filter((item) => item.emailId !== subscription.emailId));
+      // Otherwise it would come back after a refresh.
+      void fetch('/api/extraction/dismiss', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jobId: job?.jobId, emailId: subscription.emailId }),
+      }).catch(() => undefined);
       return;
     }
     try {
@@ -414,6 +422,22 @@ export default function DashboardClient({
       setSubscriptions((current) => current.filter((item) => item.candidateId !== subscription.candidateId));
       setPendingCandidates((current) => current.filter((item) => item.candidateId !== subscription.candidateId));
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to dismiss this finding.'); }
+  };
+
+  const answerCancellation = async (finding: Subscription, target: SavedSubscription, remove: boolean) => {
+    if (cancellationSaving || !finding.candidateId) return;
+    setCancellationSaving(finding.candidateId);
+    try {
+      const response = await fetch(`/api/review-candidates/${encodeURIComponent(finding.candidateId)}/${remove ? 'remove-subscription' : 'dismiss'}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriptionId: target.id }),
+      });
+      if (!response.ok) throw new Error((await response.json()).error || 'Unable to save your answer. Please retry.');
+      setCancellations((current) => current.filter((item) => item.candidateId !== finding.candidateId));
+      if (remove) setSaved((current) => current.filter((item) => item.id !== target.id));
+      setLoadError('');
+      setSaveNotice(remove ? `${target.serviceName} removed.` : `${target.serviceName} kept.`);
+    } catch (cause) { setLoadError(cause instanceof Error ? cause.message : 'Unable to save your answer. Please retry.'); }
+    finally { setCancellationSaving(null); }
   };
 
   const scanProgress = (() => {
@@ -445,6 +469,21 @@ export default function DashboardClient({
     }
     return null;
   })();
+
+  const completeCount = subscriptions.filter(isComplete).length;
+  /** Asked only when saving could either update something or add a second copy. */
+  const saveChoice = (subscription: Subscription, index: number) => {
+    const match = findSavedMatch(saved, subscription);
+    if (match?.source === 'gmail' && match.sourceId === subscription.emailId) return <p className={styles.reviewNote}>Already saved. Confirming updates it with these details.</p>;
+    const repeated = subscriptions.some((item, itemIndex) => itemIndex !== index && sameMerchant(item.serviceName, subscription.serviceName));
+    if (!match && !repeated) return null;
+    return <label className={styles.reviewNote}>
+      <span>{match ? `You already have ${match.serviceName}.` : `${subscription.serviceName} was found more than once.`}</span>
+      <select disabled={view === 'scanning' || confirming} value={subscription.saveAs ?? ''} onChange={(event) => updateSubscription(index, 'saveAs', event.target.value)}>
+        <option value="">{match ? 'Update it with these details' : 'Save as one subscription'}</option><option value="new">Keep as a separate subscription</option>
+      </select>
+    </label>;
+  };
 
   const content = (() => {
     if (view === 'scanning' && !subscriptions.length) return scanProgress;
@@ -490,8 +529,8 @@ export default function DashboardClient({
                   </label>
                   <label>
                     <span>Billing cycle</span>
-                    <select disabled={isScanning || confirming} value={subscription.billingFrequency ?? 'Not found'} onChange={(event) => updateSubscription(index, 'billingFrequency', event.target.value)}>
-                      <option value="Not found">Not found</option><option value="monthly">Monthly</option><option value="annually">Annually</option><option value="weekly">Weekly</option><option value="quarterly">Quarterly</option><option value="other">Other</option>
+                    <select disabled={isScanning || confirming} value={billingCycles.includes(subscription.billingFrequency || '') ? subscription.billingFrequency : 'Not found'} onChange={(event) => updateSubscription(index, 'billingFrequency', event.target.value)}>
+                      <option value="Not found">Not found</option><option value="monthly">Monthly</option><option value="annually">Annually</option><option value="weekly">Weekly</option><option value="quarterly">Quarterly</option>
                     </select>
                   </label>
                   <label>
@@ -501,6 +540,9 @@ export default function DashboardClient({
                   <button disabled={isScanning || confirming} className={styles.removeButton} type="button" aria-label={`Remove ${subscription.serviceName}`} onClick={() => void removeReviewItem(subscription, index)}>
                     <TrashBinMinimalisticIcon aria-hidden="true" />
                   </button>
+                  {!isScanning && !isComplete(subscription) ? <p className={styles.reviewNote}>Add the missing merchant, billing cycle or date to save this one.</p> : null}
+                  {lastSeenIfOld(subscription) ? <p className={styles.reviewNote}>May be old: the last email was from {lastSeenIfOld(subscription)}. Remove it if you no longer pay for this.</p> : null}
+                  {saveChoice(subscription, index)}
                   <details className={styles.emailEvidence}>
                     <summary>What AI found in this email</summary>
                     <p className={styles.sourceEmail}>{subscription.subject} · {subscription.from}</p>
@@ -536,7 +578,7 @@ export default function DashboardClient({
           {!isScanning ? <div className={styles.reviewActions}>
             {!canConfirm && job?.jobId ? <button className={styles.secondaryButton} type="button" onClick={() => { setError(''); setView('scanning'); }}>Resume status updates</button> : null}
             <button disabled={confirming} className={styles.secondaryButton} type="button" onClick={() => void startScan()}><RestartIcon aria-hidden="true" /><span>Scan again</span></button>
-            {subscriptions.length && canConfirm ? <button disabled={confirming} className={styles.confirmButton} type="button" onClick={() => void confirmSubscriptions()}><CheckCircleIcon aria-hidden="true" /><span>{confirming ? 'Saving…' : 'Confirm subscriptions'}</span></button> : null}
+            {subscriptions.length && canConfirm ? <button disabled={confirming} className={styles.confirmButton} type="button" onClick={() => void confirmSubscriptions()}><CheckCircleIcon aria-hidden="true" /><span>{confirming ? 'Saving…' : completeCount && completeCount < subscriptions.length ? `Confirm ${completeCount} of ${subscriptions.length}` : 'Confirm subscriptions'}</span></button> : null}
           </div> : null}
         </section>
       );
@@ -547,7 +589,7 @@ export default function DashboardClient({
         <section className={styles.emptyState} aria-labelledby="confirmed-title">
           <div className={styles.successIcon} aria-hidden="true"><CheckCircleIcon /></div>
           <h2 id="confirmed-title">Subscriptions confirmed</h2>
-          <p className={styles.emptyDescription}>{subscriptions.length} {subscriptions.length === 1 ? 'subscription is' : 'subscriptions are'} ready in SubTrack.</p>
+          <p className={styles.emptyDescription}>{savedCount} {savedCount === 1 ? 'subscription is' : 'subscriptions are'} ready in SubTrack.</p>
           <button className={styles.connectButton} type="button" onClick={() => setScreen('Subscriptions')}>View subscriptions</button>
         </section>
       );
@@ -576,7 +618,13 @@ export default function DashboardClient({
     );
   })();
 
-  const reviewCount = pendingCandidates.length + (job ? (view === 'scanning' ? Math.max(1, subscriptions.length) : view === 'review' ? subscriptions.length : 0) : 0);
+  const openCancellations = cancellations.flatMap((finding) => {
+    const target = findSavedMatch(saved, { ...finding, emailId: '' });
+    return target ? [{ finding, target }] : [];
+  });
+  // Live monitoring and a scan can find the same email. It is one thing to review.
+  const otherCandidates = job ? pendingCandidates.filter((item) => !subscriptions.some((shown) => shown.emailId === item.emailId)) : pendingCandidates;
+  const reviewCount = openCancellations.length + otherCandidates.length + (job ? (view === 'scanning' ? Math.max(1, subscriptions.length) : view === 'review' ? subscriptions.length : 0) : 0);
   const openManual = () => {
     setSaveNotice('');
     setEditingSubscription(null);
@@ -647,7 +695,7 @@ export default function DashboardClient({
             <p><strong>{monthlyTotalText}</strong><span> monthly spent</span></p>
             <p><strong>{annualTotalText}</strong><span> yearly projected</span></p>
           </div>
-          <p>One uncertain charge and one missing reminder are<br />the only things that need your attention.</p>
+          <p>{attentionText({ toReview: reviewCount, withoutReminder: missingReminders, uncountedCosts: saved.length - pricedSubscriptions.length })}</p>
           {!saved.length ? <button className={styles.connectButton} type="button" onClick={() => setScreen('Connections')}><LinkRoundIcon aria-hidden="true" />Open connections</button> : null}
         </div>
         <Image className={styles.spendingGraphic} src="/overview-curve.png" alt="" width={231} height={83} />
@@ -732,8 +780,16 @@ export default function DashboardClient({
     </section>
   );
 
+  const cancellationNotices = openCancellations.map(({ finding, target }) => <section className={styles.cancellationNotice} key={finding.candidateId} aria-label={`${target.serviceName} may be cancelled`}>
+    <div><strong>{target.serviceName} looks cancelled</strong><p>A cancellation email arrived on {new Intl.DateTimeFormat('en', { month: 'long', day: 'numeric' }).format(new Date(finding.timestamp))}: “{finding.subject}”. Remove it from SubTrack?</p></div>
+    <div className={styles.connectionActions}>
+      <button className={styles.secondaryButton} type="button" disabled={Boolean(cancellationSaving)} onClick={() => void answerCancellation(finding, target, false)}>Keep it</button>
+      <button className={styles.disconnectButton} type="button" disabled={Boolean(cancellationSaving)} onClick={() => void answerCancellation(finding, target, true)}>{cancellationSaving === finding.candidateId ? 'Saving…' : 'Remove it'}</button>
+    </div>
+  </section>);
+
   const mainContent = !ready ? <p role="status">Loading your workspace…</p> : screen === 'Needs review'
-    ? view === 'idle' ? <section className={styles.emptyState}><h2>Nothing to review yet</h2><p className={styles.emptyDescription}>New findings from connected inboxes will appear here.</p></section> : content
+    ? view === 'idle' ? openCancellations.length ? null : <section className={styles.emptyState}><h2>Nothing to review yet</h2><p className={styles.emptyDescription}>New findings from connected inboxes will appear here.</p></section> : content
     : screen === 'Overview' ? saved.length ? overviewContent : content
       : screen === 'Subscriptions' ? savedContent
         : screen === 'Reminders' ? <RemindersPanel subscriptions={saved} savingId={reminderSaving} onToggle={toggleReminder} onOpenConnections={() => setScreen('Connections')} />
@@ -786,10 +842,11 @@ export default function DashboardClient({
           </div>
         </header>
         <main className={styles.workspace}>
+          {ready && screen === 'Needs review' ? cancellationNotices : null}
           {mainContent}
         </main>
       </section>
-      {manualOpen ? <ManualSubscriptionDialog subscription={editingSubscription || undefined} onClose={() => { setManualOpen(false); setEditingSubscription(null); }} onSaved={(subscription) => {
+      {manualOpen ? <ManualSubscriptionDialog saved={saved} subscription={editingSubscription || undefined} onClose={() => { setManualOpen(false); setEditingSubscription(null); }} onSaved={(subscription) => {
         const wasEditing = Boolean(editingSubscription);
         setSaved((current) => current.some((item) => item.id === subscription.id) ? current.map((item) => item.id === subscription.id ? subscription : item) : [...current, subscription]);
         setManualOpen(false);

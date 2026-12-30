@@ -72,6 +72,7 @@ export interface ExtractionJob {
   results: SubscriptionResult[];
   rawResults: SubscriptionResult[];
   errors: string[];
+  confirmedIds: string[];
   createdAt: number;
   updatedAt: number;
 }

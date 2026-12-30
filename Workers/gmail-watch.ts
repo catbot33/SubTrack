@@ -5,6 +5,7 @@ import { openGmailTokens, sealGmailTokens } from './gmail-token.ts';
 import { analyzeEmails } from './extractor/ai-service.ts';
 import { GMAIL_ACCESS_PROBLEMS, gmailAccessProblem, GmailService } from './extractor/gmail-service.ts';
 import type { GmailTokens, SubscriptionResult } from './extractor/types.ts';
+import { findSavedMatch, sameMerchant } from './merchant.ts';
 
 type PushEnvelope = {
   message?: { data?: string; messageId?: string; message_id?: string };
@@ -33,27 +34,25 @@ export function webhookTokenIsValid(received: unknown): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-function normalizeMerchant(value: string): string {
-  return value.toLowerCase().replace(/\b(premium|plus|pro|subscription|billing|receipt|invoice|inc|ltd|llc)\b/g, '').replace(/[^a-z0-9]/g, '');
-}
-
 function dateOrNull(value?: string): Date | null {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const date = new Date(value + 'T00:00:00.000Z');
   return Number.isFinite(date.getTime()) ? date : null;
 }
 
-async function storeAnalysis(userEmail: string, result: SubscriptionResult): Promise<void> {
+/** Queues a finding for review. A cancellation only asks about a saved subscription, and never removes one by itself. */
+export async function storeAnalysis(userEmail: string, result: SubscriptionResult): Promise<void> {
   if (result.tag === 'cancellation') {
-    const pending = await prisma.reviewCandidate.findMany({ where: { userEmail, status: 'pending' } });
-    const merchant = normalizeMerchant(result.serviceName);
-    const matches = pending.filter((item) => merchant && normalizeMerchant(item.serviceName) === merchant).map((item) => item.id);
+    const pending = await prisma.reviewCandidate.findMany({ where: { userEmail, status: 'pending', tag: { not: 'cancellation' }, receivedAt: { lte: new Date(result.timestamp) } } });
+    const matches = pending.filter((item) => sameMerchant(item.serviceName, result.serviceName)).map((item) => item.id);
     if (matches.length) {
       await prisma.reviewCandidate.updateMany({ where: { id: { in: matches } }, data: { status: 'superseded' } });
     }
-    return;
+    // A subscription saved after the cancellation email isn't the one that was cancelled.
+    const saved = await prisma.subscription.findMany({ where: { userEmail, createdAt: { lt: new Date(result.timestamp) } } });
+    if (!findSavedMatch(saved, { emailId: '', serviceName: result.serviceName })) return;
   }
-  const alreadySaved = await prisma.subscription.findUnique({
+  const alreadySaved = result.tag === 'cancellation' ? null : await prisma.subscription.findUnique({
     where: { userEmail_source_sourceId: { userEmail, source: 'gmail', sourceId: result.emailId } },
     select: { id: true },
   });
@@ -482,7 +481,7 @@ export function serializeCandidate(record: {
   return {
     candidateId: record.id, emailId: record.emailId, subject: record.subject, from: record.sender,
     date: record.receivedAt.toUTCString(), timestamp: record.receivedAt.getTime(),
-    tag: record.tag === 'trial' ? 'trial' : 'subscription', serviceName: record.serviceName,
+    tag: record.tag === 'trial' || record.tag === 'cancellation' ? record.tag : 'subscription', serviceName: record.serviceName,
     amount: record.amount || undefined, billingFrequency: record.billingFrequency || undefined,
     renewalOrEndDate: record.renewalOrEndDate?.toISOString().slice(0, 10), summary: record.summary,
     evidence: record.evidence || undefined, merchantInference: record.merchantInference || undefined,

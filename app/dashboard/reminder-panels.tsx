@@ -108,7 +108,7 @@ export function RemindersPanel({
       <section className={styles.leadTimeCard} aria-labelledby="lead-title">
         <div className={styles.cardHeading}><p>Default behavior</p><h3 id="lead-title">How early should we remind you?</h3></div>
         <div className={styles.leadChoices}>{([1, 3, 7] as const).map((days) => <button key={days} type="button" aria-pressed={settings?.reminderLeadDays === days} disabled={!settings || savingLead} onClick={() => void setLeadDays(days)}>{days} {days === 1 ? 'day' : 'days'}</button>)}</div>
-        <p>We’ll send one WhatsApp reminder each day during the lead time you choose.</p>
+        <p>We’ll send one WhatsApp reminder each day during the lead time you choose, at about 9 AM your time. If you add a subscription that renews within that time, you’ll get its first reminder right away.</p>
       </section>
     </div>
   </section>;

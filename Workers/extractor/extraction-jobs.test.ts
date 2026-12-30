@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 import { test } from 'node:test';
-import { confirmExtractionJob, getExtractionJob, publicJob, startExtraction } from './extraction-jobs.ts';
+import { confirmExtractionJob, dismissExtractionResult, getExtractionJob, latestExtractionJob, publicJob, startExtraction } from './extraction-jobs.ts';
 import { GmailService } from './gmail-service.ts';
 import type { ScrapedEmail } from './types.ts';
 process.env.GEMINI_REQUEST_INTERVAL_MS = '0';
@@ -100,5 +100,49 @@ test('findings appear during processing and survive another email failing', asyn
     globalThis.fetch = originalFetch;
     if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = originalKey;
+  }
+});
+
+test('findings can be saved a few at a time, and cancellations are passed on', async () => {
+  const original = { list: GmailService.prototype.listMessageIds, get: GmailService.prototype.getMessageDetails, fetch: globalThis.fetch, key: process.env.GEMINI_API_KEY };
+  const names: Record<string, string> = { a: 'Acme', b: 'Birch', c: 'Cedar', d: 'Dogwood' };
+  try {
+    process.env.GEMINI_API_KEY = 'test-key';
+    GmailService.prototype.listMessageIds = async () => Object.keys(names);
+    GmailService.prototype.getMessageDetails = async (id) => ({
+      id, threadId: id, subject: names[id], from: 'billing@example.com', to: '', date: '2026-09-03', timestamp: Date.parse('2026-09-03'), snippet: '', labels: [], attachments: [],
+      bodyText: id === 'd' ? 'Your Dogwood subscription has been cancelled.' : `Your ${names[id]} subscription is active.`,
+    });
+    globalThis.fetch = async (_url, init) => {
+      const { emails } = JSON.parse(JSON.parse(String(init?.body)).contents[0].parts[0].text);
+      const results = emails.map(({ emailId: id }: { emailId: string }) => ({
+        emailId: id, isQualified: true, tag: id === 'd' ? 'cancellation' : 'subscription', serviceName: names[id],
+        evidence: { status: id === 'd' ? 'Your Dogwood subscription has been cancelled.' : `Your ${names[id]} subscription is active.`, serviceName: names[id] },
+      }));
+      return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ results }) }] } }] });
+    };
+    const cancelled: string[] = [];
+    const job = startExtraction('partial-owner', { accessToken: 'test-token', connectedAt: Date.now() }, async (results) => { cancelled.push(...results.map((item) => item.serviceName)); });
+    assert.equal(latestExtractionJob('partial-owner')?.id, job.id);
+    const deadline = Date.now() + 5000;
+    while (job.stage !== 'completed') { assert.ok(Date.now() < deadline && job.stage !== 'failed', job.detail); await setImmediate(); }
+    assert.deepEqual(cancelled, ['Dogwood']);
+    const waiting = () => publicJob(job).results.map((item) => item.emailId).sort();
+    assert.deepEqual(waiting(), ['a', 'b', 'c']);
+    confirmExtractionJob(job.id, 'partial-owner', job.results.filter((item) => item.emailId === 'a'));
+    assert.deepEqual(waiting(), ['b', 'c']);
+    assert.equal(latestExtractionJob('partial-owner')?.id, job.id);
+    assert.equal(dismissExtractionResult(job.id, 'someone-else', 'b'), false);
+    assert.equal(dismissExtractionResult(job.id, 'partial-owner', 'a'), false);
+    assert.equal(dismissExtractionResult(job.id, 'partial-owner', 'b'), true);
+    assert.deepEqual(waiting(), ['c']);
+    confirmExtractionJob(job.id, 'partial-owner', job.results.filter((item) => item.emailId === 'c'));
+    assert.equal(job.stage, 'confirmed');
+    assert.equal(latestExtractionJob('partial-owner'), null);
+  } finally {
+    GmailService.prototype.listMessageIds = original.list;
+    GmailService.prototype.getMessageDetails = original.get;
+    globalThis.fetch = original.fetch;
+    if (original.key === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = original.key;
   }
 });

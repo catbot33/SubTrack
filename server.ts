@@ -9,19 +9,21 @@ import next from 'next';
 import { randomUUID } from 'node:crypto';
 import prisma from './Workers/db.ts';
 import { normalizeWhatsAppNumber, whatsappConfigured } from './Workers/whatsapp-service.ts';
-import { runReminderCycle, startReminderScheduler } from './Workers/reminder-scheduler.ts';
-import { safeTimeZone } from './Workers/reminder-utils.ts';
+import { remindAboutSaved, runReminderCycle, startReminderScheduler } from './Workers/reminder-scheduler.ts';
+import { isTimeZone, safeTimeZone } from './Workers/reminder-utils.ts';
 import { sealGmailTokens, openGmailTokens } from './Workers/gmail-token.ts';
 import {
   cancelExtractionJob,
   confirmExtractionJob,
+  dismissExtractionResult,
   getExtractionJob,
+  latestExtractionJob,
   publicJob,
   startExtraction,
 } from './Workers/extractor/extraction-jobs.ts';
-import type { SubscriptionResult } from './Workers/extractor/types.ts';
 import { subscriptionStore, SubscriptionValidationError } from './Workers/subscription-store.ts';
-import { connectionStatus, enqueueGmailPush, registerWatch, saveGmailConnection, serializeCandidate, startGmailWatchWorker, webhookTokenIsValid } from './Workers/gmail-watch.ts';
+import type { ConfirmedFinding } from './Workers/subscription-store.ts';
+import { connectionStatus, enqueueGmailPush, registerWatch, saveGmailConnection, serializeCandidate, startGmailWatchWorker, storeAnalysis, webhookTokenIsValid } from './Workers/gmail-watch.ts';
 import {
   passport,
   generateSessionToken,
@@ -274,7 +276,7 @@ app.get('/api/subscriptions', authenticateJWT, async (req: Request, res: Respons
 app.post('/api/subscriptions', authenticateJWT, async (req: Request, res: Response) => {
   try {
     const subscription = await subscriptionStore.addManual(req.user!, req.body);
-    void runReminderCycle();
+    void remindAboutSaved([subscription.id]);
     res.status(201).json({ subscription });
   } catch (error) {
     res.status(error instanceof SubscriptionValidationError ? 400 : 500).json({
@@ -291,7 +293,7 @@ app.patch('/api/subscriptions/:id', authenticateJWT, async (req: Request, res: R
       where: { subscriptionId: req.params.id, status: 'pending' },
       data: { status: 'cancelled', lastError: 'Subscription details changed by the user.' },
     });
-    if (subscription.reminderEnabled) void runReminderCycle();
+    if (subscription.reminderEnabled) void remindAboutSaved([subscription.id]);
     res.json({ subscription });
   } catch (error) {
     res.status(error instanceof SubscriptionValidationError ? 400 : 500).json({
@@ -405,7 +407,7 @@ app.patch('/api/subscriptions/:id/reminder', authenticateJWT, async (req: Reques
         where: { subscriptionId: req.params.id, status: 'pending' },
         data: { status: 'cancelled', lastError: 'Reminder disabled by the user.' },
       });
-    } else void runReminderCycle();
+    } else void remindAboutSaved([subscription.id]);
     res.json({ subscription });
   } catch { res.status(500).json({ error: 'Unable to update the reminder. Please retry.' }); }
 });
@@ -451,6 +453,25 @@ app.patch('/api/reminders/settings', authenticateJWT, async (req: Request, res: 
     void runReminderCycle();
     res.json({ reminderLeadDays: user.reminderLeadDays, timeZone: user.timeZone });
   } catch { res.status(500).json({ error: 'Unable to update reminder timing.' }); }
+});
+
+// The dashboard reports the browser's time zone, so reminders arrive in the user's own daytime.
+app.patch('/api/reminders/time-zone', authenticateJWT, async (req: Request, res: Response) => {
+  const timeZone = req.body?.timeZone;
+  if (!isTimeZone(timeZone)) { res.status(400).json({ error: 'Unknown time zone.' }); return; }
+  const user = req.user!;
+  try {
+    const current = await prisma.user.findUnique({ where: { email: user.email }, select: { timeZone: true } });
+    if (current?.timeZone !== timeZone) {
+      await prisma.user.upsert({
+        where: { email: user.email },
+        update: { timeZone },
+        create: { email: user.email, name: user.name, avatar: user.avatar, provider: user.provider, providerId: user.id, timeZone },
+      });
+      void runReminderCycle();
+    }
+    res.json({ timeZone });
+  } catch { res.status(500).json({ error: 'Unable to update your time zone.' }); }
 });
 
 app.post('/api/connections/whatsapp', authenticateJWT, async (req: Request, res: Response) => {
@@ -519,8 +540,30 @@ app.post('/api/extraction/start', authenticateJWT, async (req: Request, res: Res
     console.warn('[Gmail watch] Could not enable monitoring:', error instanceof Error ? error.message : error);
   });
 
-  const job = startExtraction(req.user!.id, gmailTokens);
+  const userEmail = req.user!.email.toLowerCase();
+  const job = startExtraction(req.user!.id, gmailTokens, async (cancellations) => {
+    for (const cancellation of cancellations) await storeAnalysis(userEmail, cancellation);
+  });
   res.status(202).json(publicJob(job));
+});
+
+app.get('/api/extraction/latest', authenticateJWT, (req: Request, res: Response) => {
+  res.set('Cache-Control', 'no-store');
+  const job = latestExtractionJob(req.user!.id);
+  res.json({ job: job && publicJob(job) });
+});
+
+app.post('/api/extraction/dismiss', authenticateJWT, async (req: Request, res: Response) => {
+  const emailId = String(req.body?.emailId || '');
+  if (!dismissExtractionResult(String(req.body?.jobId || ''), req.user!.id, emailId)) {
+    res.status(404).json({ error: 'Review item not found.' });
+    return;
+  }
+  // Live monitoring may have queued the same email.
+  await prisma.reviewCandidate.updateMany({
+    where: { userEmail: req.user!.email.toLowerCase(), status: 'pending', emailId }, data: { status: 'dismissed' },
+  }).catch(() => undefined);
+  res.status(204).end();
 });
 
 app.get('/api/extraction/status/:jobId', authenticateJWT, (req: Request, res: Response) => {
@@ -544,7 +587,7 @@ app.post('/api/extraction/cancel/:jobId', authenticateJWT, (req: Request, res: R
 app.post('/api/extraction/confirm', authenticateJWT, async (req: Request, res: Response) => {
   const jobId = typeof req.body?.jobId === 'string' ? req.body.jobId : '';
   const incoming = Array.isArray(req.body?.subscriptions) ? req.body.subscriptions : [];
-  const subscriptions: SubscriptionResult[] = incoming.slice(0, 500).map((item: any) => {
+  const subscriptions: ConfirmedFinding[] = incoming.slice(0, 500).map((item: any) => {
     const value = item && typeof item === 'object' ? item : {};
     return {
     emailId: String(value.emailId || ''),
@@ -563,6 +606,7 @@ app.post('/api/extraction/confirm', authenticateJWT, async (req: Request, res: R
       ? String(value.renewalOrEndDate).slice(0, 80)
       : undefined,
     summary: String(value.summary || '').slice(0, 500),
+    saveAs: typeof value.saveAs === 'string' ? value.saveAs : undefined,
   }});
 
   const original = getExtractionJob(jobId, req.user!.id);
@@ -576,19 +620,24 @@ app.post('/api/extraction/confirm', authenticateJWT, async (req: Request, res: R
     res.status(400).json({ error: 'Merchant, billing frequency, and renewal date are required for every subscription.' });
     return;
   }
-  let savedSubscriptions;
-  try { savedSubscriptions = await subscriptionStore.addExtracted(req.user!, subscriptions); }
+  if (!subscriptions.length) { res.status(400).json({ error: 'Choose at least one subscription to confirm.' }); return; }
+  let saved;
+  try { saved = await subscriptionStore.addExtracted(req.user!, subscriptions); }
   catch {
     res.status(500).json({ error: 'Unable to save subscriptions. Your review is still available; please retry.' });
     return;
   }
-  void runReminderCycle();
+  void remindAboutSaved(saved.savedIds);
+  // Live monitoring may have queued the same emails.
+  await prisma.reviewCandidate.updateMany({
+    where: { userEmail: req.user!.email.toLowerCase(), status: 'pending', emailId: { in: subscriptions.map((item) => item.emailId) } }, data: { status: 'confirmed' },
+  }).catch(() => undefined);
   const job = original.stage === 'confirmed' ? original : confirmExtractionJob(jobId, req.user!.id, subscriptions);
   if (!job) {
     res.status(409).json({ error: 'This extraction is not ready to confirm.' });
     return;
   }
-  res.json({ success: true, count: job.results.length, savedSubscriptions, ...publicJob(job) });
+  res.json({ success: true, count: subscriptions.length, savedSubscriptions: saved.subscriptions, ...publicJob(job) });
 });
 
 app.get('/api/review-candidates', authenticateJWT, async (req: Request, res: Response) => {
@@ -643,13 +692,13 @@ app.post('/api/review-candidates/confirm', authenticateJWT, async (req: Request,
     return;
   }
   const userEmail = req.user!.email.toLowerCase();
-  const records = await prisma.reviewCandidate.findMany({ where: { id: { in: candidateIds }, userEmail, status: 'pending' } });
+  const records = await prisma.reviewCandidate.findMany({ where: { id: { in: candidateIds }, userEmail, status: 'pending', tag: { not: 'cancellation' } } });
   if (records.length !== candidateIds.length) {
     res.status(409).json({ error: 'One of these findings is no longer awaiting review.' });
     return;
   }
   const allowed = new Map(records.map((record) => [record.id, record]));
-  const subscriptions: SubscriptionResult[] = incoming.map((item: any) => {
+  const subscriptions: ConfirmedFinding[] = incoming.map((item: any) => {
     const original = allowed.get(String(item.candidateId))!;
     return {
       emailId: original.emailId, subject: original.subject, from: original.sender,
@@ -660,6 +709,7 @@ app.post('/api/review-candidates/confirm', authenticateJWT, async (req: Request,
       billingFrequency: item.billingFrequency ? String(item.billingFrequency).slice(0, 40) : undefined,
       renewalOrEndDate: item.renewalOrEndDate ? String(item.renewalOrEndDate).slice(0, 10) : undefined,
       summary: original.summary,
+      saveAs: typeof item.saveAs === 'string' ? item.saveAs : undefined,
     };
   });
   if (subscriptions.some((item) => !item.serviceName || !['weekly', 'monthly', 'quarterly', 'annually'].includes(item.billingFrequency || '') || !/^\d{4}-\d{2}-\d{2}$/.test(item.renewalOrEndDate || ''))) {
@@ -667,11 +717,24 @@ app.post('/api/review-candidates/confirm', authenticateJWT, async (req: Request,
     return;
   }
   try {
-    const savedSubscriptions = await subscriptionStore.addExtracted(req.user!, subscriptions);
-    void runReminderCycle();
+    const saved = await subscriptionStore.addExtracted(req.user!, subscriptions);
+    void remindAboutSaved(saved.savedIds);
     await prisma.reviewCandidate.updateMany({ where: { id: { in: candidateIds }, userEmail }, data: { status: 'confirmed' } });
-    res.json({ success: true, count: subscriptions.length, savedSubscriptions });
+    res.json({ success: true, count: subscriptions.length, savedSubscriptions: saved.subscriptions });
   } catch { res.status(500).json({ error: 'Unable to save these subscriptions. Your review is still available.' }); }
+});
+
+// The user agreed that a cancellation email means this saved subscription has ended.
+app.post('/api/review-candidates/:id/remove-subscription', authenticateJWT, async (req: Request, res: Response) => {
+  const userEmail = req.user!.email.toLowerCase();
+  try {
+    const candidate = await prisma.reviewCandidate.findFirst({ where: { id: req.params.id, userEmail, status: 'pending', tag: 'cancellation' } });
+    if (!candidate) { res.status(404).json({ error: 'Review item not found.' }); return; }
+    const removed = await subscriptionStore.remove(req.user!, String(req.body?.subscriptionId || ''));
+    if (!removed) { res.status(404).json({ error: 'Subscription not found.' }); return; }
+    await prisma.reviewCandidate.update({ where: { id: candidate.id }, data: { status: 'confirmed' } });
+    res.status(204).end();
+  } catch { res.status(500).json({ error: 'Unable to remove the subscription. Please retry.' }); }
 });
 
 app.post('/api/review-candidates/:id/dismiss', authenticateJWT, async (req: Request, res: Response) => {

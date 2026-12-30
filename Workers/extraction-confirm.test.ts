@@ -108,6 +108,10 @@ test('confirming a scan saves the reviewed subscriptions and sends their reminde
     const found = { ...job.results[0], serviceName: 'Reviewed name' };
     assert.equal(found.renewalOrEndDate, renewalDate);
 
+    // A page refresh finds the scan again, and only for its owner.
+    assert.equal((await call('/api/extraction/latest')).body.job.jobId, jobId);
+    assert.equal((await call('/api/extraction/latest', { cookie: session('other-' + email) })).body.job, null);
+
     assert.equal((await confirm({ jobId: 'unknown', subscriptions: [found] })).status, 409);
     assert.equal((await confirm({ jobId, subscriptions: [{ ...found, emailId: 'someone-elses' }] })).status, 409);
     assert.equal((await confirm({ jobId, subscriptions: [found] }, session('other-' + email))).status, 409);
@@ -131,6 +135,25 @@ test('confirming a scan saves the reviewed subscriptions and sends their reminde
     const sent = await until(() => prisma.reminderDelivery.findFirst({ where: { userEmail: email, status: 'sent' } }), 'the reminder');
     assert.match(sent.message, /Reviewed name renews/);
     assert.equal(log.split('WHATSAPP SubTrack reminder: Reviewed name').length - 1, 1);
+    assert.equal((await call('/api/extraction/latest')).body.job, null);
+
+    // The browser's time zone is saved, and nonsense is refused.
+    const setZone = (timeZone: string) => call('/api/reminders/time-zone', { method: 'PATCH', body: { timeZone } });
+    assert.equal((await setZone('Mars/Base')).status, 400);
+    assert.equal((await setZone('America/New_York')).status, 200);
+    assert.equal((await prisma.user.findUnique({ where: { email } }))?.timeZone, 'America/New_York');
+
+    // A cancellation removes the subscription only when the user says so, and only their own.
+    const cancellation = await prisma.reviewCandidate.create({ data: { userEmail: email, emailId: 'cancel', subject: 'Cancelled', sender: '', receivedAt: new Date(), tag: 'cancellation', serviceName: 'Reviewed name', summary: '' } });
+    assert.equal((await call('/api/review-candidates')).body.candidates[0].tag, 'cancellation');
+    const remove = (cookie?: string) => fetch(`http://127.0.0.1:${port}/api/review-candidates/${cancellation.id}/remove-subscription`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie ?? session(email) }, body: JSON.stringify({ subscriptionId: subscription.id }),
+    });
+    assert.equal((await call('/api/review-candidates/confirm', { body: { subscriptions: [{ ...found, candidateId: cancellation.id }] } })).status, 409);
+    assert.equal((await remove(session('other-' + email))).status, 404);
+    assert.equal((await saved()).length, 1);
+    assert.equal((await remove()).status, 204);
+    assert.equal((await saved()).length, 0);
   } finally {
     const closed = new Promise((done) => server.once('close', done));
     if (server.exitCode === null) { server.kill(); await closed; }

@@ -10,6 +10,14 @@ Details, measurements and risks: `DATABASE_LOAD_FIXES.md`.
 - **Audit fixes:** cleanup only deletes finished events, only one worker syncs a mailbox at a time, reminders interrupted while sending are recovered, and dismissed findings stay dismissed.
 - **WhatsApp:** a message with an unknown outcome is no longer repeated, except for the last reminder before a renewal. New delivery status: `unconfirmed`.
 - **Reminders:** editing a subscription no longer loses a reminder that is still due.
+- **Same-day reminders:** a subscription that renews today now gets one reminder, but only if no earlier reminder went out for that renewal.
+- **Reminder times:** daily reminders start at 9 AM in the user's time zone, which the dashboard reads from the browser. New ones aren't started after 6 PM. A subscription saved inside its reminder window is announced immediately, at any hour.
+- **Duplicates:** a finding from a merchant that is already saved updates that subscription, unless the user chooses to keep both. The add form warns about an existing one.
+- **Cancellations:** a cancellation email for a saved subscription asks the user whether to remove it. Nothing is removed automatically.
+- **Billing dates:** the stored date stays as the user confirmed it and the next renewal is worked out from it, so a plan billed on the 31st no longer drifts to the 28th.
+- **Review:** complete findings can be saved while others still need details, unfinished scans come back after a page refresh (not after a server restart), and findings whose last email is old are marked.
+- **Costs and Overview:** amounts such as `Rs. 1,500`, `Rs500` and `R$ 20` are read correctly, and the Overview states what really needs attention.
+- **WhatsApp template:** reminders use an approved template when `WHATSAPP_REMINDER_TEMPLATE_NAME` is set (and `WHATSAPP_REMINDER_TEMPLATE_LANGUAGE`, default `en_US`). The template body needs 3 variables: `{{1}}` name and cost, `{{2}}` when, `{{3}}` date. Without it, reminders are plain text, which WhatsApp only delivers within 24 hours of the person's last message.
 - **Gmail:** reconnecting no longer skips mail, missing permission asks the user to reconnect, rate limits don't, and Connections and Settings show the same status. Watch registration uses the mailbox lock.
 - **Tests:** added `Workers/extraction-confirm.test.ts`, an integration test for `/api/extraction/confirm`.
 - **Database polling:** the 5-second timers are gone. Reminders and Gmail events run when there is work or when something is due. Background dashboard tabs no longer poll.

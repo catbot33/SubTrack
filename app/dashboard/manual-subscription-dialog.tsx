@@ -3,16 +3,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { CloseCircleIcon } from '@solar-icons/react/linear';
 import type { SavedSubscription } from '../../Workers/subscription-store';
+import { sameMerchant } from '../../Workers/merchant';
 import styles from './dashboard.module.css';
 
-export default function ManualSubscriptionDialog({ onClose, onSaved, subscription }: {
+export default function ManualSubscriptionDialog({ onClose, onSaved, saved, subscription }: {
   onClose: () => void;
   onSaved: (subscription: SavedSubscription) => void;
+  saved: SavedSubscription[];
   subscription?: SavedSubscription;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const requestId = useRef('');
   const savingRef = useRef(false);
+  const duplicateShown = useRef('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -32,6 +35,13 @@ export default function ManualSubscriptionDialog({ onClose, onSaved, subscriptio
         const form = event.currentTarget;
         const input = Object.fromEntries(new FormData(form));
         if (!String(input.serviceName || '').trim()) { setError('Enter a merchant name.'); return; }
+        const name = String(input.serviceName);
+        const duplicate = editing ? undefined : saved.find((item) => sameMerchant(item.serviceName, name));
+        if (duplicate && duplicateShown.current !== name) {
+          duplicateShown.current = name;
+          setError(`You already have ${duplicate.serviceName}. To add a second one, press Add subscription again.`);
+          return;
+        }
         savingRef.current = true;
         setSaving(true);
         setError('');

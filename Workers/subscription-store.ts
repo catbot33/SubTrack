@@ -2,7 +2,8 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import prisma from './db.ts';
 import type { JWTPayload } from './Authentication-JWT.ts';
 import type { SubscriptionResult } from './extractor/types.ts';
-import { dateKeyInTimeZone, rollRenewalForward } from './reminder-utils.ts';
+import { findSavedMatch } from './merchant.ts';
+import { nextRenewalKey } from './reminder-utils.ts';
 
 const frequencies = ['weekly', 'monthly', 'quarterly', 'annually'] as const;
 export type SavedSubscription = {
@@ -37,32 +38,31 @@ const userRecord = (user: JWTPayload) => ({
   where: { email: user.email }, update: { name: user.name, avatar: user.avatar },
   create: { email: user.email, name: user.name, avatar: user.avatar, provider: user.provider, providerId: user.id },
 });
-const serialize = (record: { id: string; serviceName: string; billingFrequency: string | null; renewalOrEndDate: Date | null; amount: string | null; tag: string; source: string; sourceId: string; reminderEnabled: boolean; createdAt: Date }): SavedSubscription => ({
+type StoredSubscription = { id: string; serviceName: string; billingFrequency: string | null; renewalOrEndDate: Date | null; amount: string | null; tag: string; source: string; sourceId: string; reminderEnabled: boolean; createdAt: Date; user: { timeZone: string } };
+const withTimeZone = { user: { select: { timeZone: true } } } as const;
+const serialize = (record: StoredSubscription, now = new Date()): SavedSubscription => ({
   id: record.id, serviceName: record.serviceName, billingFrequency: record.billingFrequency || undefined,
-  renewalOrEndDate: record.renewalOrEndDate?.toISOString().slice(0, 10), amount: record.amount || undefined,
+  renewalOrEndDate: nextRenewalKey(record, record.user.timeZone, now) ?? undefined, amount: record.amount || undefined,
   tag: record.tag === 'trial' ? 'trial' : 'subscription', source: record.source === 'manual' ? 'manual' : 'gmail',
   sourceId: record.sourceId, reminderEnabled: record.reminderEnabled, createdAt: record.createdAt.toISOString(),
 });
+
+/** Saving the upcoming date unchanged keeps the stored one, so a plan billed on the 31st isn't moved to the 28th by an edit in February. */
+const keepStoredDate = (record: StoredSubscription, date: Date | undefined, frequency: string | undefined) =>
+  date && frequency === record.billingFrequency && nextRenewalKey(record, record.user.timeZone, new Date()) === date.toISOString().slice(0, 10) ? undefined : date;
+
+/** `saveAs` is the id of the saved subscription to update, or 'new' to keep both. Without it, the same merchant is updated. */
+export type ConfirmedFinding = SubscriptionResult & { saveAs?: string };
 
 export function createSubscriptionStore(client: DbClient = prisma) {
   return {
     async list(user: JWTPayload, now = new Date()) {
       const records = await client.subscription.findMany({
         where: { userEmail: user.email },
-        include: { user: { select: { timeZone: true } } },
+        include: withTimeZone,
         orderBy: [{ renewalOrEndDate: 'asc' }, { createdAt: 'asc' }],
       });
-      await Promise.all(records.map(async (record) => {
-        if (record.tag === 'trial' || !record.renewalOrEndDate || !record.billingFrequency) return;
-        const renewalKey = record.renewalOrEndDate.toISOString().slice(0, 10);
-        const todayKey = dateKeyInTimeZone(now, record.user.timeZone);
-        if (renewalKey >= todayKey) return;
-        const rolled = rollRenewalForward(renewalKey, record.billingFrequency, todayKey);
-        if (rolled === renewalKey) return;
-        record.renewalOrEndDate = new Date(`${rolled}T00:00:00.000Z`);
-        await client.subscription.update({ where: { id: record.id }, data: { renewalOrEndDate: record.renewalOrEndDate } });
-      }));
-      return records.map(serialize).sort((left, right) =>
+      return records.map((record) => serialize(record, now)).sort((left, right) =>
         (left.renewalOrEndDate || '9999-12-31').localeCompare(right.renewalOrEndDate || '9999-12-31') ||
         left.createdAt.localeCompare(right.createdAt));
     },
@@ -71,47 +71,72 @@ export function createSubscriptionStore(client: DbClient = prisma) {
       const record = await client.$transaction(async (tx: Prisma.TransactionClient) => {
         await tx.user.upsert(userRecord(user));
         return tx.subscription.upsert({
-          where: { userEmail_source_sourceId: { userEmail: user.email, source: 'manual', sourceId: details.requestId } }, update: {},
+          where: { userEmail_source_sourceId: { userEmail: user.email, source: 'manual', sourceId: details.requestId } }, update: {}, include: withTimeZone,
           create: { userEmail: user.email, source: 'manual', sourceId: details.requestId, serviceName: details.serviceName,
             billingFrequency: details.billingFrequency, renewalOrEndDate: details.renewalOrEndDate, amount: details.amount },
         });
       });
       return serialize(record);
     },
-    async addExtracted(user: JWTPayload, results: SubscriptionResult[]) {
+    async addExtracted(user: JWTPayload, results: ConfirmedFinding[]) {
+      const savedIds = new Set<string>();
       await client.$transaction(async (tx: Prisma.TransactionClient) => {
         await tx.user.upsert(userRecord(user));
-        for (const result of results) {
+        const saved = await tx.subscription.findMany({ where: { userEmail: user.email }, include: withTimeZone, orderBy: { createdAt: 'asc' } });
+        // Oldest first, so the newest email decides the final details when several are about the same subscription.
+        for (const result of [...results].sort((left, right) => left.timestamp - right.timestamp)) {
           const renewal = result.renewalOrEndDate ? new Date(result.renewalOrEndDate + 'T00:00:00.000Z') : undefined;
-          await tx.subscription.upsert({
-            where: { userEmail_source_sourceId: { userEmail: user.email, source: 'gmail', sourceId: result.emailId } },
-            update: { serviceName: result.serviceName, billingFrequency: result.billingFrequency, renewalOrEndDate: renewal, amount: result.amount, tag: result.tag },
-            create: { userEmail: user.email, source: 'gmail', sourceId: result.emailId, serviceName: result.serviceName,
-              billingFrequency: result.billingFrequency, renewalOrEndDate: renewal, amount: result.amount, tag: result.tag },
-          });
+          const match = findSavedMatch(saved, result);
+          const existing = match?.source === 'gmail' && match.sourceId === result.emailId ? match
+            : result.saveAs === 'new' ? undefined
+              : saved.find((item) => item.id === result.saveAs) ?? match;
+          let record: typeof saved[number];
+          if (existing) {
+            // The name and reminder choice are the user's. Details the email doesn't mention are kept.
+            record = await tx.subscription.update({
+              where: { id: existing.id },
+              data: {
+                billingFrequency: result.billingFrequency, amount: result.amount, tag: result.tag,
+                renewalOrEndDate: keepStoredDate(existing, renewal, result.billingFrequency),
+                ...(existing.source === 'gmail' ? { sourceId: result.emailId } : {}),
+              },
+              include: withTimeZone,
+            });
+            saved[saved.indexOf(existing)] = record;
+          } else {
+            record = await tx.subscription.create({
+              data: { userEmail: user.email, source: 'gmail', sourceId: result.emailId, serviceName: result.serviceName,
+                billingFrequency: result.billingFrequency, renewalOrEndDate: renewal, amount: result.amount, tag: result.tag },
+              include: withTimeZone,
+            });
+            saved.push(record);
+          }
+          savedIds.add(record.id);
         }
       });
-      return this.list(user);
+      return { subscriptions: await this.list(user), savedIds: [...savedIds] };
     },
     async setReminder(user: JWTPayload, id: string, enabled: boolean) {
       const changed = await client.subscription.updateMany({ where: { id, userEmail: user.email }, data: { reminderEnabled: enabled } });
       if (!changed.count) return null;
-      const record = await client.subscription.findFirst({ where: { id, userEmail: user.email } });
+      const record = await client.subscription.findFirst({ where: { id, userEmail: user.email }, include: withTimeZone });
       return record ? serialize(record) : null;
     },
     async update(user: JWTPayload, id: string, input: unknown) {
       const details = validateSubscriptionDetails(input);
+      const current = await client.subscription.findFirst({ where: { id, userEmail: user.email }, include: withTimeZone });
+      if (!current) return null;
       const changed = await client.subscription.updateMany({
         where: { id, userEmail: user.email },
         data: {
           serviceName: details.serviceName,
           billingFrequency: details.billingFrequency,
-          renewalOrEndDate: details.renewalOrEndDate,
+          renewalOrEndDate: keepStoredDate(current, details.renewalOrEndDate, details.billingFrequency),
           amount: details.amount ?? null,
         },
       });
       if (!changed.count) return null;
-      const record = await client.subscription.findFirst({ where: { id, userEmail: user.email } });
+      const record = await client.subscription.findFirst({ where: { id, userEmail: user.email }, include: withTimeZone });
       return record ? serialize(record) : null;
     },
     async remove(user: JWTPayload, id: string) {

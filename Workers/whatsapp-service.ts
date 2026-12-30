@@ -71,16 +71,32 @@ export async function sendWhatsAppMessage(to: string, message: string): Promise<
   }
 }
 
+/**
+ * Sends a renewal reminder. WhatsApp only delivers plain text within 24 hours of the person's last message, so
+ * reminders need an approved template. Until WHATSAPP_REMINDER_TEMPLATE_NAME is set, they go out as plain text.
+ */
+export async function sendWhatsAppReminder(to: string, message: string, templateParameters: string[]): Promise<string | undefined> {
+  const templateName = process.env.WHATSAPP_REMINDER_TEMPLATE_NAME?.trim();
+  if (!templateName) return sendWhatsAppMessage(to, message);
+  return sendWhatsAppTemplate(to, templateName, process.env.WHATSAPP_REMINDER_TEMPLATE_LANGUAGE?.trim() || 'en_US', templateParameters);
+}
+
 export async function sendWhatsAppTemplate(
   to: string,
   templateName = process.env.WHATSAPP_CONFIRMATION_TEMPLATE_NAME?.trim() || 'hello_world',
   languageCode = process.env.WHATSAPP_CONFIRMATION_TEMPLATE_LANGUAGE?.trim() || 'en_US',
+  bodyParameters: string[] = [],
 ): Promise<string | undefined> {
   return postMessage({
     messaging_product: 'whatsapp',
     to: normalizeWhatsAppNumber(to),
     type: 'template',
-    template: { name: templateName, language: { code: languageCode } },
+    template: {
+      name: templateName,
+      language: { code: languageCode },
+      // WhatsApp rejects parameters that contain line breaks, tabs or long runs of spaces.
+      ...(bodyParameters.length ? { components: [{ type: 'body', parameters: bodyParameters.map((text) => ({ type: 'text', text: text.replace(/\s+/g, ' ').trim() })) }] } : {}),
+    },
   });
 }
 
