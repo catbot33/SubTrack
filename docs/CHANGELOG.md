@@ -2,6 +2,10 @@
 
 All notable changes on the `Trying-structuring` branch.
 
+## Unreleased — Structure
+
+- **Routes:** `server.ts` (746 lines) now only sets up and starts the app. The 35 routes moved unchanged into `routes/`, one file per area. The same-origin check is in `routes/same-origin.ts` and covers the same paths as before.
+
 ## Unreleased — Database load fixes
 
 Details, measurements and risks: `DATABASE_LOAD_FIXES.md`.
