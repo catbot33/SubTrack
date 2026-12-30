@@ -1,3 +1,6 @@
+import type { SavedSubscription } from '../../Workers/subscription-store';
+import type { Subscription } from './types';
+
 const currencyCodes = [
   'AED', 'ARS', 'AUD', 'BDT', 'BGN', 'BHD', 'BRL', 'CAD', 'CHF', 'CLP', 'CNY', 'COP', 'CZK', 'DKK', 'DZD', 'EGP',
   'EUR', 'GBP', 'GHS', 'HKD', 'HUF', 'IDR', 'ILS', 'INR', 'ISK', 'JOD', 'JPY', 'KES', 'KRW', 'KWD', 'LKR', 'MAD',
@@ -70,4 +73,29 @@ export function attentionText(counts: { toReview: number; withoutReminder: numbe
   ];
   if (!parts.length) return 'Nothing needs your attention right now.';
   return `Needs your attention: ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}.`;
+}
+
+export function initialsFor(name: string): string {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'ST';
+}
+
+export function formatRenewal(date?: string): string {
+  if (!date) return 'Needs details';
+  return new Intl.DateTimeFormat('en', { month: 'short', day: '2-digit', timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z'));
+}
+
+export const billingCycles = ['weekly', 'monthly', 'quarterly', 'annually'];
+export const isComplete = (item: Subscription) => Boolean(item.serviceName.trim()) && item.serviceName !== 'Not found' &&
+  billingCycles.includes(item.billingFrequency || '') && /^\d{4}-\d{2}-\d{2}$/.test(item.renewalOrEndDate || '');
+
+export function projectedAnnualUsd(item: SavedSubscription, usdRates: Record<string, number>): number | null {
+  const parsed = parseSavedAmount(item.amount);
+  if (!parsed) return null;
+  const multiplier = ({ weekly: 52, monthly: 12, quarterly: 4, annually: 1 } as Record<string, number>)[item.billingFrequency || ''];
+  const usdRate = usdRates[parsed.currency];
+  return multiplier && Number.isFinite(usdRate) ? parsed.amount * multiplier * usdRate : null;
+}
+
+export function formatUsd(amount: number): string {
+  return `$${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }

@@ -21,7 +21,7 @@ function ConfirmationDialog({ action, busy, onClose, onConfirm }: { action: Conf
   </dialog>;
 }
 
-export default function SettingsPanel({ user, onProfileChange, onSubscriptionsCleared, onNotify }: {
+export default function SettingsScreen({ user, onProfileChange, onSubscriptionsCleared, onNotify }: {
   user: Profile;
   onProfileChange: (profile: Profile) => void;
   onSubscriptionsCleared: () => void;
